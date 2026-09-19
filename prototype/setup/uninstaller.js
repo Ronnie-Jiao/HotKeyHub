@@ -1,0 +1,140 @@
+function uninstallerApp(){
+  return {
+    step:1,
+    progress:0,
+    currentTask:0,
+    timer:null,
+    paused:false,
+    modal:null,
+    toast:'',
+    cleaning:false,
+    cleanProgress:0,
+    freedBase:180,
+    freedResidual:0,
+    completedAt:'',
+    tasks:[
+      {name:'停止相关服务',time:''},
+      {name:'删除程序文件',time:''},
+      {name:'清理注册表项',time:''},
+      {name:'删除桌面与开始菜单快捷方式',time:''},
+      {name:'移除卸载信息',time:''}
+    ],
+    residuals:[
+      {name:'用户配置文件',path:'C:\\Users\\用户名\\AppData\\Roaming\\HotKeyHub',size:12.4,icon:'▣',selected:true},
+      {name:'日志文件',path:'C:\\Users\\用户名\\AppData\\Local\\HotKeyHub\\Logs',size:8.7,icon:'▤',selected:true},
+      {name:'缓存文件',path:'C:\\Users\\用户名\\AppData\\Local\\HotKeyHub\\Cache',size:5.1,icon:'▦',selected:true},
+      {name:'其他残留文件',path:'C:\\ProgramData\\HotKeyHub',size:2.3,icon:'▣',selected:true}
+    ],
+    notify(msg){
+      this.toast=msg;
+      clearTimeout(this._toastTimer);
+      this._toastTimer=setTimeout(()=>this.toast='',2200);
+    },
+    now(){
+      return new Date().toLocaleTimeString('zh-CN',{hour12:false});
+    },
+    startUninstall(){
+      this.step=2;
+      this.progress=0;
+      this.currentTask=0;
+      this.tasks.forEach(t=>t.time='');
+      this.paused=false;
+      clearInterval(this.timer);
+      this.timer=setInterval(()=>{
+        if(this.paused)return;
+        this.progress=Math.min(100,this.progress+Math.max(2,Math.round(Math.random()*5)));
+        const idx=Math.min(this.tasks.length-1,Math.floor(this.progress/(100/this.tasks.length)));
+        if(idx>this.currentTask){
+          for(let i=this.currentTask;i<idx;i++){
+            if(!this.tasks[i].time)this.tasks[i].time=this.now();
+          }
+          this.currentTask=idx;
+        }
+        if(this.progress>=100){
+          this.tasks.forEach(t=>{if(!t.time)t.time=this.now()});
+          clearInterval(this.timer);
+          setTimeout(()=>this.step=3,650);
+        }
+      },360);
+    },
+    requestCancel(){
+      this.paused=true;
+      this.modal='cancelUninstall';
+    },
+    resumeUninstall(){
+      this.paused=false;
+      this.modal=null;
+    },
+    cancelUninstall(){
+      clearInterval(this.timer);
+      this.modal=null;
+      this.step=1;
+      this.progress=0;
+      this.currentTask=0;
+      this.paused=false;
+      this.notify('已取消卸载');
+    },
+    toggleResidual(i){
+      if(this.cleaning)return;
+      this.residuals[i].selected=!this.residuals[i].selected;
+    },
+    selectedCount(){
+      return this.residuals.filter(x=>x.selected).length;
+    },
+    selectedSize(){
+      return this.residuals.filter(x=>x.selected).reduce((a,b)=>a+b.size,0).toFixed(1);
+    },
+    skipClean(){
+      this.freedResidual=0;
+      this.finishUninstall();
+    },
+    cleanNow(){
+      if(this.cleaning)return;
+      const chosen=this.residuals.filter(x=>x.selected);
+      if(!chosen.length){this.skipClean();return;}
+      this.cleaning=true;
+      this.cleanProgress=0;
+      const total=chosen.reduce((a,b)=>a+b.size,0);
+      const t=setInterval(()=>{
+        this.cleanProgress=Math.min(100,this.cleanProgress+10);
+        if(this.cleanProgress>=100){
+          clearInterval(t);
+          this.freedResidual=total;
+          setTimeout(()=>this.finishUninstall(),350);
+        }
+      },120);
+    },
+    finishUninstall(){
+      this.cleaning=false;
+      this.completedAt=new Date().toLocaleString('zh-CN',{hour12:false});
+      this.step=4;
+    },
+    totalFreed(){
+      const n=this.freedBase+this.freedResidual;
+      return (Math.round(n*10)/10).toFixed(n%1===0?0:1)+' MB';
+    },
+    handleClose(){
+      if(this.step===2){
+        this.paused=true;
+        this.modal='cancelUninstall';
+      }else{
+        this.modal='close';
+      }
+    },
+    reset(){
+      clearInterval(this.timer);
+      this.step=1;
+      this.progress=0;
+      this.currentTask=0;
+      this.paused=false;
+      this.modal=null;
+      this.cleaning=false;
+      this.cleanProgress=0;
+      this.freedResidual=0;
+      this.residuals.forEach(x=>x.selected=true);
+    },
+    done(){
+      this.notify('卸载向导已结束（原型模拟）');
+    }
+  }
+}

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>安装 热键管家 · HotKeyHub</title>
+  <link rel="icon" href="./logo.svg">
+  <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./installer.css">
+  <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+  <script src="./installer.js"></script>
+</head>
+<body>
+<div class="installer-window" x-data="installerApp()" x-cloak>
+  <header class="inst-titlebar">
+    <div class="inst-titlebrand">
+      <img src="./logo.svg" alt="HotKeyHub Logo">
+      <b>热键管家</b><span>HotKeyHub</span><span class="inst-version">v0.1.0</span>
+    </div>
+    <div class="inst-window-actions">
+      <button class="inst-window-btn" @click="notify('安装向导已最小化（原型模拟）')">−</button>
+      <button class="inst-window-btn" @click="notify('窗口大小保持不变（原型模拟）')">□</button>
+      <button class="inst-window-btn close" @click="modal='close'">×</button>
+    </div>
+  </header>
+
+  <div class="inst-shell">
+    <aside class="inst-aside">
+      <div class="aside-center">
+        <div class="aside-brand">
+          <img class="aside-logo" src="./logo.svg" alt="HotKeyHub">
+          <div class="aside-name">热键管家<div class="aside-en">HotKeyHub</div></div>
+        </div>
+        <div class="feature-list">
+          <div class="feature"><div class="feature-icon">⌨</div><div><b>扫描系统热键</b></div></div>
+          <div class="feature"><div class="feature-icon">⌕</div><div><b>检测热键冲突</b></div></div>
+          <div class="feature"><div class="feature-icon">☷</div><div><b>管理占用热键</b></div></div>
+        </div>
+      </div>
+      <div class="aside-script">高效掌控每一个按键</div>
+    </aside>
+
+    <main class="inst-main">
+      <!-- Step 1 -->
+      <section class="wiz-page" x-show="step===1">
+        <div class="wiz-head">
+          <h1>欢迎安装 热键管家 HotKeyHub</h1>
+          <p>Windows 热键检测与管理工具，帮助你快速发现、检测、修改与释放系统热键。</p>
+        </div>
+
+        <div class="info-panel">
+          <div class="info-row">
+            <div class="ico">▣</div><div class="label">安装到：</div>
+            <div class="path-row"><input class="path-input" x-model="installPath"><button class="btn btn-ghost" @click="modal='path'">浏览…</button></div>
+          </div>
+          <div class="info-row"><div class="ico">▤</div><div class="label">所需空间：</div><div class="value">约 180 MB</div></div>
+          <div class="info-row"><div class="ico">◇</div><div class="label">版本：</div><div class="value">0.1.0</div></div>
+          <div class="info-row"><div class="ico">♙</div><div class="label">发布者：</div><div class="value">HotKeyHub Team</div></div>
+        </div>
+
+        <label class="agreement" @click="agreed=!agreed">
+          <span class="checkbox" :class="{on:agreed}" x-text="agreed?'✓':''"></span>
+          <span>我已阅读并同意 <a href="#" @click.stop.prevent="notify('用户协议（原型链接）')">《用户协议》</a> 与 <a href="#" @click.stop.prevent="notify('隐私政策（原型链接）')">《隐私政策》</a></span>
+        </label>
+
+        <div class="bottom-bar">
+          <div class="bottom-note"><span class="i">ⓘ</span><span>建议关闭正在运行的同类程序后继续安装，<br>以避免可能的冲突问题。</span></div>
+          <div class="bottom-actions"><button class="btn" @click="modal='close'">取消</button><button class="btn btn-primary" :disabled="!agreed" @click="next()">下一步　→</button></div>
+        </div>
+      </section>
+
+      <!-- Step 2 -->
+      <section class="wiz-page" x-show="step===2">
+        <div class="wiz-head compact"><h1>选择安装选项</h1></div>
+        <div class="options-grid">
+          <div class="option-card">
+            <h3>安装设置</h3>
+            <div class="field-row"><label>▣　安装路径：</label><input x-model="installPath"><button class="btn" style="height:45px;padding:0 18px" @click="modal='path'">浏览…</button></div>
+            <div class="field-row"><label>☷　开始菜单文件夹：</label><input x-model="startFolder"><span></span></div>
+
+            <label class="opt-row" @click="options.desktop=!options.desktop"><span class="small-check" :class="{on:options.desktop}" x-text="options.desktop?'✓':''"></span><span class="opt-copy"><b>创建桌面快捷方式</b><small>在桌面创建 HotKeyHub 快捷方式，方便快速启动。</small></span></label>
+            <label class="opt-row" @click="options.startMenu=!options.startMenu"><span class="small-check" :class="{on:options.startMenu}" x-text="options.startMenu?'✓':''"></span><span class="opt-copy"><b>添加到开始菜单</b><small>在 Windows 开始菜单中创建程序快捷方式。</small></span></label>
+            <label class="opt-row" @click="options.startup=!options.startup"><span class="small-check" :class="{on:options.startup}" x-text="options.startup?'✓':''"></span><span class="opt-copy"><b>开机后自动启动 HotKeyHub</b><small>随系统启动，实时监测与管理热键。</small></span></label>
+            <label class="opt-row" @click="options.autoScan=!options.autoScan"><span class="small-check" :class="{on:options.autoScan}" x-text="options.autoScan?'✓':''"></span><span class="opt-copy"><b>安装完成后自动扫描系统热键</b><small>安装完成后自动检测系统中已占用的热键。</small></span></label>
+            <label class="opt-row" @click="options.fileAssoc=!options.fileAssoc"><span class="small-check" :class="{on:options.fileAssoc}" x-text="options.fileAssoc?'✓':''"></span><span class="opt-copy"><b>关联 .hhk 配置文件（实验性）</b><small>将 .hhk 文件关联到 HotKeyHub，用于快速打开和管理配置。</small></span></label>
+          </div>
+
+          <!-- 安装摘要板块已按设计稿删除 -->
+        </div>
+
+        <div class="bottom-bar">
+          <div class="bottom-note"><span class="i">ⓘ</span><span>你可以在安装完成后，通过设置界面随时更改这些选项。</span></div>
+          <div class="bottom-actions"><button class="btn" @click="back()">上一步</button><button class="btn btn-primary" @click="next()">开始安装　→</button></div>
+        </div>
+      </section>
+
+      <!-- Step 3 -->
+      <section class="wiz-page" x-show="step===3">
+        <div class="wiz-head compact"><h1>正在安装 热键管家 HotKeyHub</h1></div>
+
+        <div class="steps">
+          <div class="step"><span class="step-dot">1</span><span>欢迎</span></div><div class="step-line done"></div>
+          <div class="step"><span class="step-dot">2</span><span>选项</span></div><div class="step-line done"></div>
+          <div class="step active"><span class="step-dot">3</span><span>安装中</span></div><div class="step-line"></div>
+          <div class="step"><span class="step-dot">4</span><span>完成</span></div>
+        </div>
+
+        <div class="progress-card">
+          <div class="progress-top"><span x-text="progress<100?'正在复制程序文件…':'正在完成安装…'"></span><span x-text="progress+'%'"></span></div>
+          <div class="progress-track"><div class="progress-fill" :style="'width:'+progress+'%'"></div></div>
+          <div class="progress-path" x-text="installPath+'\\bin\\HotKeyHub.exe'"></div>
+          <div class="progress-sub" x-text="progress<78?'正在创建快捷方式并写入配置':'正在注册组件与整理安装信息'"></div>
+        </div>
+
+        <div class="task-card">
+          <template x-for="(task,i) in tasks" :key="task.name">
+            <div class="task-row">
+              <span class="task-state" :class="{done:i<currentTask || progress===100,active:i===currentTask && progress<100}" x-text="i<currentTask || progress===100?'✓':''"></span>
+              <span x-text="task.name"></span>
+              <span class="task-time" x-text="task.time || (i===currentTask?'--:--:--':'')"></span>
+            </div>
+          </template>
+        </div>
+
+        <div class="install-note"><span style="font-size:24px">ⓘ</span><div><b>安装过程中请勿关闭窗口</b>这可能导致安装不完整，影响软件的正常使用。</div></div>
+
+        <div class="bottom-bar">
+          <div></div>
+          <div class="bottom-actions"><button class="btn" disabled>返回</button><button class="btn" @click="requestCancel()">取消</button></div>
+        </div>
+      </section>
+
+      <!-- Step 4 -->
+      <section class="wiz-page" x-show="step===4">
+        <div class="complete-head">
+          <div class="complete-check">✓</div>
+          <div><h1>安装完成</h1><p>热键管家 HotKeyHub 已成功安装到你的电脑。</p></div>
+        </div>
+
+        <div class="complete-box">
+          <div class="complete-row"><span class="ico">▣</span><span>安装位置：</span><span x-text="installPath"></span><span></span></div>
+          <div class="complete-row"><span class="ico">◇</span><span>版本：</span><span>0.1.0</span><span></span></div>
+          <div class="complete-row"><span class="ico">▤</span><span>桌面快捷方式</span><span x-text="options.desktop?'已创建':'未创建'"></span><span class="greencheck" x-show="options.desktop">✓</span></div>
+          <div class="complete-row"><span class="ico">☷</span><span>开始菜单项</span><span x-text="options.startMenu?'已添加':'未添加'"></span><span class="greencheck" x-show="options.startMenu">✓</span></div>
+        </div>
+
+        <div class="post-options">
+          <label class="post-check" @click="finish.launch=!finish.launch"><span class="small-check" :class="{on:finish.launch}" x-text="finish.launch?'✓':''"></span>立即启动 热键管家</label>
+          <label class="post-check" @click="finish.openHotkeys=!finish.openHotkeys"><span class="small-check" :class="{on:finish.openHotkeys}" x-text="finish.openHotkeys?'✓':''"></span>打开“查看系统热键”入口页</label>
+          <label class="post-check" @click="finish.changelog=!finish.changelog"><span class="small-check" :class="{on:finish.changelog}" x-text="finish.changelog?'✓':''"></span>查看更新日志</label>
+        </div>
+
+        <!-- 完成页小贴士已按设计稿删除 -->
+
+        <div class="bottom-bar">
+          <div></div>
+          <div class="bottom-actions"><button class="btn" @click="reset()">关闭</button><button class="btn btn-primary" @click="launch()">立即启动　→</button></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Path modal -->
+  <div class="modal-backdrop" x-show="modal==='path'" @click.self="modal=null">
+    <div class="modal"><h3>选择安装位置</h3><p>这是交互原型，选择一个示例路径即可模拟安装目录切换。</p>
+      <div class="modal-list">
+        <template x-for="p in pathChoices" :key="p"><button class="path-choice" :class="{active:installPath===p}" @click="choosePath(p)" x-text="p"></button></template>
+      </div>
+      <div class="modal-actions"><button class="btn" @click="modal=null">取消</button></div>
+    </div>
+  </div>
+
+  <!-- Cancel install -->
+  <div class="modal-backdrop" x-show="modal==='cancel'" @click.self="resumeInstall()">
+    <div class="modal"><h3>确定要取消安装吗？</h3><p>取消后将返回安装选项页面。当前安装进度不会被保留。</p>
+      <div class="modal-actions"><button class="btn" @click="resumeInstall()">继续安装</button><button class="btn btn-danger" @click="confirmCancel()">取消安装</button></div>
+    </div>
+  </div>
+
+  <!-- Close -->
+  <div class="modal-backdrop" x-show="modal==='close'" @click.self="modal=null">
+    <div class="modal"><h3>退出安装向导？</h3><p>这是可交互原型。退出会重置当前安装流程。</p>
+      <div class="modal-actions"><button class="btn" @click="modal=null">继续体验</button><button class="btn btn-danger" @click="reset();notify('安装向导已重置')">退出并重置</button></div>
+    </div>
+  </div>
+
+  <div class="toast" x-show="toast" x-transition x-text="toast"></div>
+</div>
+</body>
+</html>
