@@ -10,6 +10,7 @@ struct HotkeyItem {
     QString processName;
     QString processPath;
     QString windowTitle;
+    QString backend;
 
     quint32 pid = 0;
     quint32 tid = 0;

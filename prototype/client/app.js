@@ -1,0 +1,151 @@
+function isNativeHotkeyClient(){
+  return Boolean(window.qt && window.qt.webChannelTransport && window.QWebChannel);
+}
+
+function parseNativeShortcut(value){
+  const parts=value.split('+').map(x=>x.trim()).filter(Boolean);
+  if(!parts.length)return null;
+  let modifiers=0;
+  let virtualKey=0;
+  const modifierMap={ctrl:2,control:2,alt:1,shift:4,win:8,windows:8,meta:8};
+  const keyMap={space:32,tab:9,enter:13,return:13,esc:27,escape:27,left:37,up:38,right:39,down:40,delete:46,backspace:8};
+  parts.forEach((part,index)=>{
+    const key=part.toLowerCase();
+    if(modifierMap[key]!==undefined){modifiers|=modifierMap[key];return}
+    if(index!==parts.length-1)return;
+    if(/^[a-z]$/.test(key))virtualKey=key.charCodeAt(0)-96+64;
+    else if(/^[0-9]$/.test(key))virtualKey=key.charCodeAt(0);
+    else if(/^f([1-9]|1[0-9]|2[0-4])$/.test(key))virtualKey=111+Number(key.slice(1));
+    else if(keyMap[key]!==undefined)virtualKey=keyMap[key];
+  });
+  return virtualKey?{modifiers,virtualKey}:null;
+}
+
+function hotkeyHub(){
+  return {
+    page:'list', settingsTab:'general', selectedId:1, search:'', modifyOpen:false, releaseOpen:false,
+    toast:'', conflictInput:'Ctrl + Shift + Space', conflictResult:null, historyFilter:'all',
+    nativeMode:false, nativeBridge:null, nativeError:'',
+    settings:{startup:false,autoScan:true,showSystem:true,showAdvanced:true,confirmDelete:true,protectSystem:true},
+    hotkeys:[
+      {id:1,keys:['Alt'],app:'腾讯电脑管家',exe:'MiniHomePagePro.exe',icon:'盾',iconClass:'blue',pid:'65208 / 63612',path:'C:\\Users\\22567\\QOPCMgr\\18.2.30648.204\\MiniHomePagePro.exe',window:'腾讯电脑管家 - 实时防护中',company:'腾讯科技（深圳）有限公司',desc:'腾讯电脑管家',version:'18.2.30648.204',type:'全局热键（系统级）',hotkeyId:'0x000003F2 (1010)',hwnd:'0x0018053A (1575226)',thread:'63612',object:'RegisterHotKey (User32.dll)',created:'2025-05-24 14:32:18'},
+      {id:2,keys:['Alt','A'],app:'微信',exe:'Weixin.exe',icon:'微',iconClass:'green',pid:'19748 / 19796',path:'C:\\Program Files\\Tencent\\WeChat\\Weixin.exe',window:'微信',company:'腾讯科技（深圳）有限公司',desc:'微信',version:'4.0.5',type:'全局热键',hotkeyId:'0x00007141',hwnd:'0x009E0F44',thread:'19796',object:'RegisterHotKey (User32.dll)',created:'2025-06-02 09:25:40'},
+      {id:3,keys:['Ctrl','Alt','A'],app:'TIM',exe:'TIM.exe',icon:'T',iconClass:'teal',pid:'41292 / 41656',path:'C:\\Program Files (x86)\\Tencent\\TIM\\Bin\\TIM.exe',window:'TIM',company:'腾讯',desc:'TIM',version:'3.5.0',type:'全局热键',hotkeyId:'0x0000C09F',hwnd:'0x00000000',thread:'41656',object:'RegisterHotKey (User32.dll)',created:'2025-06-10 11:08:11'},
+      {id:4,keys:['Alt','1'],app:'Adobe Photoshop',exe:'Photoshop.exe',icon:'Ps',iconClass:'navy',pid:'28708 / 81256',path:'C:\\Program Files\\Adobe\\Adobe Photoshop 2025\\Photoshop.exe',window:'Adobe Photoshop 2025',company:'Adobe',desc:'Adobe Photoshop',version:'26.4',type:'全局热键',hotkeyId:'0x616C7431',hwnd:'0x00000000',thread:'81256',object:'RegisterHotKey (User32.dll)',created:'2025-06-14 12:22:01'},
+      {id:5,keys:['Win','Alt','G'],app:'Xbox Game Bar',exe:'GameBar.exe',icon:'X',iconClass:'green',pid:'33604 / 11220',path:'C:\\Windows\\System32\\GameBar.exe',window:'Xbox Game Bar',company:'Microsoft Corporation',desc:'Xbox Game Bar',version:'7.224',type:'系统热键',hotkeyId:'0x0000B102',hwnd:'0x00000000',thread:'11220',object:'RegisterHotKey (User32.dll)',created:'2025-06-15 15:04:27'},
+      {id:6,keys:['Ctrl','Alt','F'],app:'网易有道翻译',exe:'YoudaoDict.exe',icon:'有',iconClass:'red',pid:'25912 / 15604',path:'C:\\Users\\22567\\AppData\\Local\\youdao\\dict\\Application\\YoudaoDict.exe',window:'网易有道翻译',company:'网易',desc:'有道词典',version:'11.0',type:'全局热键',hotkeyId:'0x00000129',hwnd:'0x00000000',thread:'15604',object:'RegisterHotKey (User32.dll)',created:'2025-06-16 08:42:19'}
+    ],
+    history:[
+      {time:'2025-06-18 14:32:21',type:'release',typeName:'释放热键',keys:['Alt'],app:'腾讯电脑管家',exe:'MiniHomePagePro.exe',icon:'盾',iconClass:'blue',result:'成功'},
+      {time:'2025-06-18 13:15:03',type:'modify',typeName:'修改热键',keys:['Ctrl','Alt','A'],app:'TIM',exe:'TIM.exe',icon:'T',iconClass:'teal',result:'成功'},
+      {time:'2025-06-18 11:47:56',type:'modify',typeName:'修改热键',keys:['Alt','W'],app:'微信',exe:'Weixin.exe',icon:'微',iconClass:'green',result:'失败'},
+      {time:'2025-06-18 11:20:12',type:'conflict',typeName:'冲突检测',keys:['Ctrl','Alt','S'],app:'Google Chrome',exe:'chrome.exe',icon:'Ch',iconClass:'purple',result:'无冲突'},
+      {time:'2025-06-18 10:05:17',type:'release',typeName:'释放热键',keys:['Win','G'],app:'Xbox Game Bar',exe:'GameBar.exe',icon:'X',iconClass:'green',result:'成功'},
+      {time:'2025-06-17 18:33:09',type:'modify',typeName:'修改热键',keys:['Ctrl','Alt','F'],app:'网易有道翻译',exe:'YoudaoDict.exe',icon:'有',iconClass:'red',result:'成功'},
+      {time:'2025-06-17 16:21:44',type:'conflict',typeName:'冲突检测',keys:['Alt','1'],app:'Adobe Photoshop',exe:'Photoshop.exe',icon:'Ps',iconClass:'navy',result:'发现冲突'},
+      {time:'2025-06-17 14:12:36',type:'release',typeName:'释放热键',keys:['Alt','Space'],app:'Windows 系统',exe:'explorer.exe',icon:'⊞',iconClass:'blue',result:'成功'}
+    ],
+    get selected(){return this.hotkeys.find(x=>x.id===this.selectedId)||this.hotkeys[0]||null},
+    get filteredHotkeys(){
+      const q=this.search.trim().toLowerCase();
+      if(!q)return this.hotkeys;
+      return this.hotkeys.filter(h=>[h.keys.join(' + '),h.app,h.exe,h.path].some(v=>v.toLowerCase().includes(q)));
+    },
+    get filteredHistory(){return this.historyFilter==='all'?this.history:this.history.filter(h=>h.type===this.historyFilter)},
+    init(){
+      if(!isNativeHotkeyClient())return;
+      this.nativeMode=true;
+      this.hotkeys=[];
+      this.history=[];
+      this.selectedId=null;
+      new QWebChannel(window.qt.webChannelTransport, channel=>{
+        this.nativeBridge=channel.objects.hotkeyBridge;
+        this.refresh();
+      });
+    },
+    nav(p){this.page=p; this.modifyOpen=false; this.releaseOpen=false; window.scrollTo(0,0)},
+    notify(msg){this.toast=msg; clearTimeout(this._tt); this._tt=setTimeout(()=>this.toast='',2200)},
+    refresh(){
+      if(this.nativeMode){
+        if(!this.nativeBridge){this.nativeError='正在连接本地服务…';return}
+        this.nativeBridge.scan(result=>{
+          this.hotkeys=result.ok?(result.items||[]):[];
+          this.selectedId=this.hotkeys[0]?.id||null;
+          this.nativeError=result.ok?'':(result.error||'本地热键服务暂不可用。');
+          this.notify(result.ok?'已扫描系统热键，共发现 '+(result.count||0)+' 个占用项':this.nativeError);
+        });
+        return;
+      }
+      this.notify('已重新扫描系统热键，共发现 '+this.hotkeys.length+' 个占用项')
+    },
+    selectRow(id){this.selectedId=id},
+    openModify(id){if(id)this.selectedId=id; if(this.selected?.canRelease===false){this.notify('当前仅确认了占用状态，安装驱动后才能修改或释放');return} if(this.selected)this.modifyOpen=true},
+    openRelease(id){if(id)this.selectedId=id; if(this.selected?.canRelease===false){this.notify('当前仅确认了占用状态，安装驱动后才能修改或释放');return} if(this.selected)this.releaseOpen=true},
+    openDetail(id){if(id)this.selectedId=id; this.page='detail'},
+    releaseSelected(){
+      const s=this.selected;if(!s)return;
+      if(s.canRelease===false){this.notify('当前仅确认了占用状态，安装驱动后才能识别并释放该热键');return}
+      if(this.nativeMode){
+        if(!this.nativeBridge){this.notify('本地热键服务尚未连接');return}
+        this.nativeBridge.release(s.pidValue||0,s.tidValue||0,s.hotkeyIdValue||0,s.backend||'hotkeyhub',result=>{
+          if(!result.ok){this.notify(result.error||'释放热键失败');return}
+          this.hotkeys=this.hotkeys.filter(h=>h.id!==s.id);
+          this.selectedId=this.hotkeys[0]?.id||null;
+          this.releaseOpen=false;
+          this.notify('已释放 '+s.keys.join(' + '));
+        });
+        return;
+      }
+      this.history.unshift({time:new Date().toLocaleString('zh-CN',{hour12:false}),type:'release',typeName:'释放热键',keys:[...s.keys],app:s.app,exe:s.exe,icon:s.icon,iconClass:s.iconClass,result:'成功'});
+      this.hotkeys=this.hotkeys.filter(h=>h.id!==s.id); this.selectedId=this.hotkeys[0]?.id||null; this.releaseOpen=false; this.notify('已释放 '+s.keys.join(' + ')+'，原应用重新启动后可能再次注册');
+    },
+    saveModify(newValue,mode){
+      const s=this.selected;if(!s)return;
+      if(this.nativeMode){
+        this.modifyOpen=false;
+        this.notify('通用修改需要对应的应用适配器，当前版本暂未启用');
+        return;
+      }
+      const keys=newValue.split('+').map(x=>x.trim()).filter(Boolean);
+      if(keys.length){s.keys=keys}
+      this.history.unshift({time:new Date().toLocaleString('zh-CN',{hour12:false}),type:'modify',typeName:'修改热键',keys:[...s.keys],app:s.app,exe:s.exe,icon:s.icon,iconClass:s.iconClass,result:'成功'});
+      this.modifyOpen=false;this.notify('已保存修改（交互原型模拟）');
+    },
+    detectConflict(){
+      const raw=this.conflictInput.replace(/\s+/g,' ').trim();
+      if(this.nativeMode){
+        const shortcut=parseNativeShortcut(raw);
+        if(!shortcut){this.conflictResult={available:false,hotkey:raw,error:'请输入有效的快捷键组合'};return}
+        if(!this.nativeBridge){this.notify('本地热键服务尚未连接');return}
+        this.nativeBridge.checkConflict(shortcut.modifiers,shortcut.virtualKey,result=>{
+          const normalized=raw.split('+').map(x=>x.trim().toLowerCase()).join('+');
+          const found=this.hotkeys.find(h=>h.keys.map(x=>x.toLowerCase()).join('+')===normalized);
+          this.conflictResult=result.ok
+            ? (result.available?{available:true,hotkey:raw}:{available:false,hotkey:raw,item:found,error:result.error})
+            : {available:false,hotkey:raw,error:result.error||'冲突检测失败'};
+          if(!result.ok)this.notify(this.conflictResult.error);
+        });
+        return;
+      }
+      const normalized=raw.split('+').map(x=>x.trim().toLowerCase()).join('+');
+      const found=this.hotkeys.find(h=>h.keys.map(x=>x.toLowerCase()).join('+')===normalized);
+      this.conflictResult=found?{available:false,hotkey:raw,item:found}:{available:true,hotkey:raw};
+      this.history.unshift({time:new Date().toLocaleString('zh-CN',{hour12:false}),type:'conflict',typeName:'冲突检测',keys:raw.split('+').map(x=>x.trim()),app:found?found.app:'—',exe:found?found.exe:'—',icon:found?found.icon:'✓',iconClass:found?found.iconClass:'teal',result:found?'发现冲突':'无冲突'});
+    },
+    useCombo(v){this.conflictInput=v;this.detectConflict()},
+    copyPath(){if(this.selected){navigator.clipboard?.writeText(this.selected.path);this.notify(this.selected.canRelease===false?'当前没有可用的程序路径':'已复制程序路径')}},
+    openLocation(){
+      if(!this.selected)return;
+      if(this.selected.canRelease===false){this.notify('当前无法识别占用程序位置，请先安装驱动');return}
+      if(this.nativeMode){
+        if(!this.nativeBridge){this.notify('本地热键服务尚未连接');return}
+        this.nativeBridge.openLocation(this.selected.path,result=>{
+          if(!result.ok)this.notify(result.error||'无法打开程序位置');
+        });
+        return;
+      }
+      this.notify('原型演示：将打开 '+(this.selected?.exe||'程序')+' 所在目录')
+    },
+    resultClass(r){return r==='失败'?'danger-text':r==='发现冲突'?'warn-text':'success-text'}
+  }
+}

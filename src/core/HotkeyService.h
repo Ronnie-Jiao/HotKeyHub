@@ -7,6 +7,44 @@
 
 namespace HotKeyHub {
 
+enum class HotkeyServiceStatus {
+    Ready,
+    UnsupportedPlatform,
+    UnsupportedWindowsBuild,
+    DriverUnavailable,
+    DriverIoError,
+    ProtocolMismatch,
+    InvalidDriverResponse,
+    InvalidRequest,
+    ConflictDetected,
+};
+
+inline QString hotkeyServiceStatusCode(HotkeyServiceStatus status)
+{
+    switch (status) {
+    case HotkeyServiceStatus::Ready:
+        return QStringLiteral("ready");
+    case HotkeyServiceStatus::UnsupportedPlatform:
+        return QStringLiteral("unsupported-platform");
+    case HotkeyServiceStatus::UnsupportedWindowsBuild:
+        return QStringLiteral("unsupported-windows-build");
+    case HotkeyServiceStatus::DriverUnavailable:
+        return QStringLiteral("driver-unavailable");
+    case HotkeyServiceStatus::DriverIoError:
+        return QStringLiteral("driver-io-error");
+    case HotkeyServiceStatus::ProtocolMismatch:
+        return QStringLiteral("protocol-mismatch");
+    case HotkeyServiceStatus::InvalidDriverResponse:
+        return QStringLiteral("invalid-driver-response");
+    case HotkeyServiceStatus::InvalidRequest:
+        return QStringLiteral("invalid-request");
+    case HotkeyServiceStatus::ConflictDetected:
+        return QStringLiteral("conflict-detected");
+    }
+
+    return QStringLiteral("unknown");
+}
+
 class HotkeyService {
 public:
     virtual ~HotkeyService() = default;
@@ -20,6 +58,11 @@ public:
         quint32 modifiers,
         quint32 virtualKey,
         QString* errorMessage = nullptr) = 0;
+
+    virtual HotkeyServiceStatus lastStatus() const
+    {
+        return HotkeyServiceStatus::Ready;
+    }
 
     // Generic modification of another application's hotkey is intentionally
     // not part of the base contract. App-specific adapters will be added later.

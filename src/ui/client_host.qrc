@@ -1,0 +1,6 @@
+<RCC>
+        <qresource prefix="/">
+            <file alias="ClientHost.qml">ClientHost.qml</file>
+            <file alias="app_icon.ico">../app_icon.ico</file>
+        </qresource>
+</RCC>

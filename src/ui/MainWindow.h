@@ -1,43 +1,22 @@
 #pragma once
 
-#include <QMainWindow>
-#include <QVector>
-
+#include <QQuickView>
 #include <memory>
 
-#include "core/HotkeyItem.h"
 #include "core/HotkeyService.h"
-
-class QLabel;
-class QLineEdit;
-class QPushButton;
-class QTableWidget;
+#include "HotkeyBridge.h"
 
 namespace HotKeyHub {
 
-class MainWindow final : public QMainWindow {
+class MainWindow final : public QQuickView {
 public:
-    explicit MainWindow(std::unique_ptr<HotkeyService> service, QWidget* parent = nullptr);
+    explicit MainWindow(std::unique_ptr<HotkeyService> service, QWindow* parent = nullptr);
 
 private:
     void buildUi();
-    void refreshHotkeys();
-    void applyFilter(const QString& text);
-    void releaseSelected();
-    void openSelectedLocation();
-    void copySelectedPath();
-    int selectedSourceRow() const;
 
     std::unique_ptr<HotkeyService> service_;
-    QVector<HotkeyItem> items_;
-
-    QLineEdit* searchEdit_ = nullptr;
-    QPushButton* refreshButton_ = nullptr;
-    QPushButton* releaseButton_ = nullptr;
-    QPushButton* openLocationButton_ = nullptr;
-    QPushButton* copyPathButton_ = nullptr;
-    QTableWidget* table_ = nullptr;
-    QLabel* statusLabel_ = nullptr;
+    std::unique_ptr<HotkeyBridge> bridge_;
 };
 
 } // namespace HotKeyHub

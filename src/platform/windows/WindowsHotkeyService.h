@@ -12,6 +12,13 @@ public:
         quint32 modifiers,
         quint32 virtualKey,
         QString* errorMessage = nullptr) override;
+
+    HotkeyServiceStatus lastStatus() const override;
+
+private:
+    void setStatus(HotkeyServiceStatus status);
+
+    HotkeyServiceStatus lastStatus_ = HotkeyServiceStatus::Ready;
 };
 
 } // namespace HotKeyHub

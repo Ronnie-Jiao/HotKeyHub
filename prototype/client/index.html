@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>热键管家 · HotKeyHub 交互原型</title>
+<link rel="icon" href="./logo.png"><link rel="stylesheet" href="./theme.css">
+<script>if(new URLSearchParams(location.search).has('native'))document.documentElement.classList.add('native-client');</script>
+<script src="./alpine.min.js" defer></script>
+<script src="./app.js"></script>
+</head>
+<body>
+<div class="app-window" x-data="hotkeyHub()" x-cloak>
+  <header class="titlebar">
+    <div class="brand-lockup"><img src="./logo.png" alt=""><span class="brand-name">热键管家</span></div>
+    <div class="window-actions"><button class="window-action">−</button><button class="window-action">□</button><button class="window-action close">×</button></div>
+  </header>
+  <div class="shell">
+    <aside class="sidebar">
+      <button class="nav-item" :class="{active:page==='list'||page==='detail'}" @click="nav('list')"><span class="nav-icon">⌨</span>热键列表</button>
+      <button class="nav-item" :class="{active:page==='conflict'}" @click="nav('conflict')"><span class="nav-icon">◎</span>冲突检测</button>
+      <div class="nav-section">系统</div>
+      <button class="nav-item" :class="{active:page==='history'}" @click="nav('history')"><span class="nav-icon">◔</span>操作历史</button>
+      <button class="nav-item" :class="{active:page==='settings'}" @click="nav('settings')"><span class="nav-icon">⚙</span>系统设置</button>
+      <button class="nav-item" :class="{active:page==='about'}" @click="nav('about')"><span class="nav-icon">ⓘ</span>关于软件</button>
+      <div class="sidebar-bottom"><div class="promo"><strong>让 Windows 更顺手</strong><small>发现 · 管理 · 释放系统热键</small></div><div class="side-version">HotKeyHub 0.1.0</div></div>
+    </aside>
+    <main class="main">
+
+      <section class="page" x-show="page==='list'">
+        <div class="page-head"><div><h1>系统热键</h1><p>扫描并定位正在占用 Windows 全局快捷键的应用。</p></div><div class="actions"><button class="btn" @click="refresh()">↻ 刷新</button><button class="btn" @click="nav('conflict')">⌘ 检测快捷键是否被占用</button></div></div>
+        <div class="search-row"><label class="searchbox">⌕ <input x-model="search" placeholder="搜索热键、应用、路径…"><span class="shortcut-hint">Ctrl + F</span></label></div>
+        <div class="notice warn" x-show="nativeError" x-text="nativeError"></div>
+        <div class="card table-wrap">
+          <table class="data-table"><thead><tr><th>快捷键</th><th>应用</th><th>状态</th><th>PID / TID</th><th>程序路径</th></tr></thead>
+          <tbody>
+            <template x-for="h in filteredHotkeys" :key="h.id"><tr :class="{selected:selectedId===h.id}" @click="selectRow(h.id)">
+              <td><div class="keys"><template x-for="(k,i) in h.keys"><span style="display:contents"><span class="keycap" x-text="k"></span><span class="plus" x-show="i<h.keys.length-1">+</span></span></template></div></td>
+              <td><div class="app-cell"><div class="app-icon" :class="h.iconClass" x-text="h.icon"></div><div><div class="app-title" x-text="h.app"></div><div class="app-exe" x-text="h.exe"></div></div></div></td>
+              <td><span class="dot"></span><span class="status">已占用</span></td><td x-text="h.pid"></td><td class="path" x-text="h.path"></td>
+            </tr></template>
+          </tbody></table>
+          <div class="empty" x-show="filteredHotkeys.length===0">没有找到匹配的热键。</div>
+        </div>
+
+        <div class="card detail-panel" x-show="selected">
+          <div class="detail-toolbar"><div class="app-cell grow"><div class="app-icon" :class="selected?.iconClass" x-text="selected?.icon"></div><div><div><b x-text="selected?.app"></b> <span class="app-exe" x-text="selected?.exe"></span></div><span class="mini-badge">● 正在占用此热键</span></div></div>
+            <button class="btn btn-danger" :disabled="selected && selected.canRelease===false" @click="openRelease()">◯ 释放热键</button><button class="btn btn-primary" @click="openModify()">✎ 修改热键</button><button class="btn" :disabled="selected && selected.canRelease===false" @click="openLocation()">▣ 打开位置</button><button class="btn" @click="copyPath()">▢ 复制路径</button><button class="btn" @click="openDetail()">ⓘ 查看详细信息</button>
+          </div>
+          <div class="detail-grid"><dl class="info-list"><dt>进程名称</dt><dd x-text="selected?.exe"></dd><dt>文件路径</dt><dd x-text="selected?.path"></dd><dt>窗口标题</dt><dd x-text="selected?.window"></dd><dt>公司信息</dt><dd x-text="selected?.company"></dd><dt>文件描述</dt><dd x-text="selected?.desc"></dd><dt>进程 PID / TID</dt><dd x-text="selected?.pid"></dd></dl></div>
+        </div>
+      </section>
+
+      <section class="page detail-page" x-show="page==='detail' && selected">
+        <div class="page-head"><div><button class="btn btn-ghost btn-sm" @click="nav('list')">‹ 返回</button><h1 style="margin-top:10px">热键详情</h1><p>查看当前应用占用的热键的详细信息。</p></div></div>
+        <div class="card hero-hotkey"><div class="keys"><template x-for="(k,i) in selected?.keys"><span style="display:contents"><span class="keycap" x-text="k"></span><span class="plus" x-show="i<selected.keys.length-1">+</span></span></template></div><span style="font-size:28px;color:#83979F">+</span><div class="app-icon" :class="selected?.iconClass" x-text="selected?.icon"></div><div><div class="app-title" style="font-size:22px" x-text="selected?.app"></div><div class="app-exe" style="font-size:14px" x-text="selected?.exe"></div></div><span class="mini-badge">● 已占用</span></div>
+        <div class="detail-columns">
+          <div><div class="card detail-block"><div class="block-title">✚ 基本信息</div>
+            <div class="kv"><span class="k">程序名称</span><span x-text="selected?.app"></span></div><div class="kv"><span class="k">进程名称</span><span x-text="selected?.exe"></span></div><div class="kv"><span class="k">进程路径</span><span x-text="selected?.path"></span></div><div class="kv"><span class="k">窗口标题</span><span x-text="selected?.window"></span></div><div class="kv"><span class="k">PID / TID</span><span x-text="selected?.pid"></span></div><div class="kv"><span class="k">公司信息</span><span x-text="selected?.company"></span></div><div class="kv"><span class="k">文件描述</span><span x-text="selected?.desc"></span></div><div class="kv"><span class="k">文件版本</span><span x-text="selected?.version"></span></div><div class="kv"><span class="k">快捷键类型</span><span x-text="selected?.type"></span></div><div class="kv"><span class="k">注册状态</span><span class="success-text">● 已注册（当前正在占用）</span></div>
+          </div>
+          <div class="card detail-block" style="margin-top:14px"><div class="block-title">▤ 高级信息</div>
+            <div class="kv"><span class="k">Hotkey ID</span><span x-text="selected?.hotkeyId"></span></div><div class="kv"><span class="k">HWND（窗口句柄）</span><span x-text="selected?.hwnd"></span></div><div class="kv"><span class="k">线程 ID</span><span x-text="selected?.thread"></span></div><div class="kv"><span class="k">热键对象</span><span x-text="selected?.object"></span></div><div class="kv"><span class="k">创建时间</span><span x-text="selected?.created"></span></div>
+          </div></div>
+          <div><div class="card action-stack"><div class="block-title">⚙ 操作</div><button class="btn btn-danger" @click="openRelease()">◯ <span><b>释放热键</b><small>临时释放该应用占用的热键</small></span></button><button class="btn btn-primary" @click="openModify()">✎ <span><b>修改热键</b><small>为该应用设置新的快捷键组合</small></span></button><button class="btn" @click="openLocation()">▣ <span><b>打开位置</b><small>打开应用所在的文件夹</small></span></button><button class="btn" @click="copyPath()">▢ <span><b>复制路径</b><small>复制应用的完整路径</small></span></button><button class="btn" @click="nav('list')">ⓘ <span><b>在热键列表中定位</b><small>返回列表并高亮显示此项</small></span></button></div><div class="notice warn" style="margin-top:12px"><b>关于释放热键的说明</b><br>释放热键通常为临时操作，仅在当前会话中生效；应用重新启动后可能再次注册。</div></div>
+        </div>
+      </section>
+
+      <section class="page" x-show="page==='conflict'">
+        <div class="page-head"><div><h1>冲突检测</h1></div></div>
+        <div class="card" style="padding:22px;margin-bottom:18px;border-color:#9CDDD9"><div style="font-weight:800;margin-bottom:13px">输入快捷键组合</div><div style="display:flex;gap:12px;align-items:center"><label class="searchbox" style="height:52px"><span>⌨</span><input x-model="conflictInput" placeholder="例如 Ctrl + Shift + Space"></label><button class="btn btn-primary" style="height:52px;min-width:290px" @click="detectConflict()">⌕ 检测快捷键是否被占用</button></div><div style="font-size:12px;color:#7A9099;margin-top:12px">可直接输入组合，例如：Ctrl + Shift + Space。也可以试试 <a class="link" href="#" @click.prevent="useCombo('Ctrl + Alt + A')">Ctrl + Alt + A</a>。</div></div>
+        <div class="two-col">
+          <div><h2 style="font-size:22px">检测结果</h2>
+            <template x-if="!conflictResult"><div class="card result-card good"><div class="result-title"><span class="result-icon">✓</span>等待检测</div></div></template>
+            <template x-if="conflictResult?.available"><div class="card result-card good"><div class="result-title"><span class="result-icon">✓</span>该快捷键组合可用 <div class="keys"><template x-for="(k,i) in conflictResult.hotkey.split('+')"><span style="display:contents"><span class="keycap" x-text="k.trim()"></span><span class="plus" x-show="i<conflictResult.hotkey.split('+').length-1">+</span></span></template></div></div><p style="color:#52747B">当前未被系统或其他应用占用，你可以安全地将其设置为快捷键。</p><button class="btn btn-sm" @click="notify('已加入待用快捷键（原型模拟）')">＋ 添加为快捷键</button></div></template>
+            <template x-if="conflictResult?.error && !conflictResult.item"><div class="card result-card bad"><div class="result-title"><span class="result-icon">!</span><span x-text="conflictResult.error"></span></div></div></template>
+            <template x-if="conflictResult && !conflictResult.available && conflictResult.item"><div class="card result-card bad"><div class="result-title"><span class="result-icon">!</span><span>该快捷键已被占用</span></div><p style="color:#6F858E">该快捷键组合已被以下应用占用：</p><div class="card" style="padding:14px"><div class="app-cell"><div class="app-icon" :class="conflictResult.item.iconClass" x-text="conflictResult.item.icon"></div><div><div class="app-title" x-text="conflictResult.item.app"></div><div class="app-exe" x-text="conflictResult.item.exe"></div></div><span style="margin-left:auto" class="mini-badge">● 已占用</span><button class="btn btn-sm" @click="openDetail(conflictResult.item.id)">▣ 查看占用详情</button></div><div class="info-list" style="margin-top:13px"><dt>进程路径</dt><dd x-text="conflictResult.item.path"></dd><dt>进程 PID / TID</dt><dd x-text="conflictResult.item.pid"></dd></div></div></div></template>
+          </div>
+          <aside class="card side-card"><h3 style="margin-top:0">💡 使用提示</h3><div class="steps"><div class="step"><span class="step-num">1</span><div><b>输入或按下快捷键</b><p>在上方输入框中键入快捷键组合。</p></div></div><div class="step"><span class="step-num">2</span><div><b>点击检测</b><p>系统会扫描当前已知全局热键，判断是否被占用。</p></div></div><div class="step"><span class="step-num">3</span><div><b>查看检测结果</b><p>若被占用，可直接进入详情页进一步管理。</p></div></div></div><div class="notice info" style="margin-top:20px"><b>检测范围说明</b><br><span x-text="nativeMode ? '原生客户端正式列表只显示驱动返回的真实应用、PID 和路径。' : '浏览器预览使用内置示例数据模拟系统热键扫描结果。'"></span></div></aside>
+        </div>
+      </section>
+
+      <section class="page" x-show="page==='history'">
+        <div class="page-head"><div><h1>操作历史</h1></div></div>
+        <div class="history-toolbar"><div class="segmented"><button :class="{active:historyFilter==='all'}" @click="historyFilter='all'">☷ 全部操作</button><button :class="{active:historyFilter==='release'}" @click="historyFilter='release'">◯ 释放热键</button><button :class="{active:historyFilter==='modify'}" @click="historyFilter='modify'">✎ 修改热键</button><button :class="{active:historyFilter==='conflict'}" @click="historyFilter='conflict'">ⓘ 冲突检测</button></div><label class="searchbox" style="max-width:370px">⌕ <input placeholder="搜索应用名称、快捷键或操作结果…"></label></div>
+        <div class="history-layout"><div><div class="card table-wrap"><table class="data-table"><thead><tr><th>时间</th><th>操作类型</th><th>快捷键</th><th>应用</th><th>结果</th><th>操作</th></tr></thead><tbody><template x-for="(h,i) in filteredHistory" :key="h.time+i"><tr><td x-text="h.time"></td><td x-text="h.typeName"></td><td><div class="keys"><template x-for="(k,j) in h.keys"><span style="display:contents"><span class="keycap" x-text="k"></span><span class="plus" x-show="j<h.keys.length-1">+</span></span></template></div></td><td><div class="app-cell"><div class="app-icon" :class="h.iconClass" x-text="h.icon"></div><div><div class="app-title" x-text="h.app"></div><div class="app-exe" x-text="h.exe"></div></div></div></td><td><span :class="resultClass(h.result)" x-text="h.result"></span></td><td><a href="#" class="link" @click.prevent="notify('已打开该条操作记录详情（原型模拟）')">查看详情</a></td></tr></template></tbody></table></div><div class="pagination"><button>‹</button><button class="active">1</button><button>2</button><button>3</button><button>4</button><button>›</button></div></div></div>
+      </section>
+
+      <section class="page" x-show="page==='settings'">
+        <div class="page-head"><div><h1>设置</h1><p>控制 HotKeyHub 的启动、扫描和安全提示行为。</p></div></div>
+        <div class="settings-layout"><div class="card settings-nav"><button :class="{active:settingsTab==='general'}" @click="settingsTab='general'">⚙　常规</button><button :class="{active:settingsTab==='display'}" @click="settingsTab='display'">▣　显示</button><button :class="{active:settingsTab==='safety'}" @click="settingsTab='safety'">♢　安全确认</button></div>
+          <div>
+            <template x-if="settingsTab==='general'"><div><div class="card settings-section"><div class="settings-title">⚙ 常规 <span style="font-size:12px;color:#85979E;font-weight:400">控制应用的启动与自动化行为</span></div><div class="setting-row"><div class="copy"><b>开机自动启动</b><span>登录 Windows 后自动运行 HotKeyHub</span></div><button class="toggle" :class="{on:settings.startup}" @click="settings.startup=!settings.startup"></button></div><div class="setting-row"><div class="copy"><b>启动时自动扫描</b><span>打开应用后自动刷新系统热键列表</span></div><button class="toggle" :class="{on:settings.autoScan}" @click="settings.autoScan=!settings.autoScan"></button></div></div><div class="card settings-section"><div class="settings-title">▣ 显示</div><div class="setting-row"><div class="copy"><b>显示系统热键</b><span>显示 Windows 内部和高级热键信息</span></div><button class="toggle" :class="{on:settings.showSystem}" @click="settings.showSystem=!settings.showSystem"></button></div><div class="setting-row"><div class="copy"><b>显示高级信息</b><span>在列表中显示进程 ID 与完整路径</span></div><button class="toggle" :class="{on:settings.showAdvanced}" @click="settings.showAdvanced=!settings.showAdvanced"></button></div></div></div></template>
+            <template x-if="settingsTab==='display'"><div class="card settings-section"><div class="settings-title">▣ 显示</div><div class="setting-row"><div class="copy"><b>显示系统热键</b><span>显示 Windows 内部和高级热键信息</span></div><button class="toggle" :class="{on:settings.showSystem}" @click="settings.showSystem=!settings.showSystem"></button></div><div class="setting-row"><div class="copy"><b>显示高级信息</b><span>显示 PID / TID 与完整路径</span></div><button class="toggle" :class="{on:settings.showAdvanced}" @click="settings.showAdvanced=!settings.showAdvanced"></button></div><div class="notice info" style="margin-top:12px">正式产品可在这里继续扩展紧凑模式、主题、字号等视觉选项。</div></div></template>
+            <template x-if="settingsTab==='safety'"><div class="card settings-section"><div class="settings-title">♢ 安全确认</div><div class="setting-row"><div class="copy"><b>删除前二次确认</b><span>释放或禁用快捷键时弹出确认提示</span></div><button class="toggle" :class="{on:settings.confirmDelete}" @click="settings.confirmDelete=!settings.confirmDelete"></button></div><div class="setting-row"><div class="copy"><b>保护系统关键热键</b><span>阻止修改可能影响系统功能的关键热键</span></div><button class="toggle" :class="{on:settings.protectSystem}" @click="settings.protectSystem=!settings.protectSystem"></button></div></div></template>
+            <!-- 设置页内不再重复提供“关于”分栏 -->
+          </div>
+        </div>
+      </section>
+
+      <section class="page" x-show="page==='about'">
+        <div class="page-head"><div><h1>关于</h1></div></div>
+        <div class="card about-hero"><img src="./logo.png" class="big-logo"><div><h2>热键管家 · HotKeyHub</h2><p>Windows 热键检测与管理工具</p><p style="font-size:12px;margin-top:8px">当前版本 0.1.0</p><p style="font-size:12px;margin-top:12px">让热键更清晰，让 Windows 更高效。帮助用户全面掌控系统与应用的快捷键，减少冲突、提升效率。</p></div><div class="about-actions"><button class="btn btn-primary" @click="notify('当前已是最新版本 0.1.0')">↻ 检查更新</button><a class="btn" href="https://github.com/jrnzian-web/HotKeyHub" target="_blank">◉ 查看 GitHub 仓库</a><button class="btn" @click="notify('LGPL 许可说明将在正式产品中打开')">↗ 查看开源许可</button></div></div>
+        <div class="about-grid"><div class="card about-card"><h3>▣ 产品简介</h3><p>热键管家（HotKeyHub）是一款面向 Windows 平台的热键检测与管理工具。可以扫描系统全局与应用程序快捷键，直观展示占用情况，检测潜在冲突，并提供便捷的管理与修改能力。</p></div><div class="card about-card"><h3>☆ 核心功能</h3><ul><li>扫描并展示 Windows 全局与应用快捷键</li><li>检测快捷键冲突并定位占用程序</li><li>支持释放热键与应用适配修改</li><li>显示进程、PID / TID、程序路径等详细信息</li><li>开机启动与自动扫描</li></ul></div><div class="card about-card"><h3>▣ 技术方案概览</h3><p>产品规划基于 C++ / Qt / Windows API，并通过最小化驱动能力完成热键枚举与释放。交互原型用于验证桌面端信息架构与操作流程。</p><span class="tag">C++</span><span class="tag">Qt</span><span class="tag">Windows API</span><span class="tag">轻量高效</span></div><div class="card about-card" style="display:flex;flex-direction:column"><h3>✉ 联系与反馈</h3><p>如果使用过程中遇到问题，或者有功能建议与想法，欢迎通过 GitHub Issue 与我们反馈。</p><div style="margin-top:auto;padding-top:12px"><a class="btn btn-sm" href="https://github.com/jrnzian-web/HotKeyHub/issues" target="_blank">◉ 在 GitHub 提交 Issue</a></div></div></div>
+        <!-- 联系与反馈已移动到上方两列卡片区域 -->
+      </section>
+
+    </main>
+  </div>
+
+  <div class="modal-backdrop" x-show="modifyOpen" @click.self="modifyOpen=false">
+    <div class="modal" x-data="{newKey:'Ctrl + Alt + K',mode:'adapter'}"><div class="modal-head"><div><h2>修改热键</h2><p>为当前应用设置新的快捷键组合。</p></div><button class="modal-close" @click="modifyOpen=false">×</button></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px"><div><div class="form-label">当前热键</div><div class="keys"><template x-for="(k,i) in selected?.keys"><span style="display:contents"><span class="keycap" x-text="k"></span><span class="plus" x-show="i<selected.keys.length-1">+</span></span></template></div></div><div><div class="form-label">所属应用</div><div class="app-cell"><div class="app-icon" :class="selected?.iconClass" x-text="selected?.icon"></div><div><div class="app-title" x-text="selected?.app"></div><div class="app-exe" x-text="selected?.exe"></div></div></div></div></div>
+      <div class="form-label">新的热键</div><div class="hotkey-input">⌨ <input style="border:0;outline:0;flex:1;font-weight:700;color:#294653" x-model="newKey"><button class="btn btn-ghost btn-sm" @click="newKey=''">× 清空</button></div><div class="checkline">✓ 该快捷键组合可用　<span style="color:#738991">未检测到与其他应用或系统快捷键冲突。</span></div>
+      <div class="form-label">修改方式</div><div class="mode-grid"><div class="mode" :class="{active:mode==='adapter'}" @click="mode='adapter'"><div>↗</div><h4>应用适配修改（推荐）</h4><p>写入应用自己的快捷键配置，重启应用后生效。</p></div><div class="mode" :class="{active:mode==='release'}" @click="mode='release'"><div>⛓</div><h4>仅释放当前热键</h4><p>从系统中解除占用，不修改应用配置。</p></div><div class="mode disabled"><div>⚗</div><h4>实验重映射（测试中）</h4><p>通过底层拦截实现快捷键重映射。</p></div></div>
+      <div class="notice info" style="margin-top:14px">ⓘ 并非所有应用都支持通过配置文件修改快捷键，部分应用可能需要重启后才能生效。</div><div class="modal-actions"><button class="btn" @click="modifyOpen=false">取消</button><button class="btn btn-primary" @click="saveModify(newKey,mode)">保存修改</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" x-show="releaseOpen" @click.self="releaseOpen=false">
+    <div class="modal confirm-modal"><div class="confirm-icon">!</div><h3>确认释放热键？</h3><p>将释放 <b x-text="selected?.keys.join(' + ')"></b>，当前应用 <b x-text="selected?.app"></b> 可能在重启后重新注册该热键。</p><div class="modal-actions"><button class="btn" @click="releaseOpen=false">取消</button><button class="btn btn-danger" @click="releaseSelected()">确认释放</button></div></div>
+  </div>
+
+  <div class="toast" x-show="toast" x-transition><span>✓</span><span x-text="toast"></span></div>
+</div>
+</body></html>

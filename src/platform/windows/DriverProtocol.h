@@ -6,12 +6,15 @@
 #endif
 
 #include <cstdint>
+#include <cstddef>
 
 namespace HotKeyHub::DriverProtocol {
 
 inline constexpr wchar_t kDevicePath[] = L"\\\\.\\HotKeyHubDrv";
 inline constexpr std::uint32_t kProtocolVersion = 1;
 inline constexpr std::uint32_t kMaxProcessName = 64;
+inline constexpr std::size_t kMaxResponseBytes = 4 * 1024 * 1024;
+inline constexpr std::uint32_t kMaxResponseRecords = 65536;
 
 enum class Operation : std::uint32_t {
     Enumerate = 1,
@@ -55,6 +58,48 @@ struct EnumerateResponse {
 };
 
 #pragma pack(pop)
+
+inline constexpr std::size_t kEnumerateHeaderSize =
+    offsetof(EnumerateResponse, records);
+
+inline constexpr bool isResponseShapeSafe(
+    std::uint32_t count,
+    std::size_t returnedBytes) noexcept
+{
+    if (returnedBytes < kEnumerateHeaderSize || count > kMaxResponseRecords) {
+        return false;
+    }
+
+    const std::size_t availableBytes = returnedBytes - kEnumerateHeaderSize;
+    return static_cast<std::size_t>(count) <=
+        availableBytes / sizeof(HotkeyRecord);
+}
+
+inline constexpr bool isSupportedWindowsBuild(std::uint32_t build) noexcept
+{
+    // The driver relies on private Windows internals. Keep this allow-list
+    // explicit and fail closed when a new Windows build has not been checked.
+    switch (build) {
+    case 19041:
+    case 19042:
+    case 19043:
+    case 19044:
+    case 19045:
+    case 22000:
+    case 22621:
+    case 22631:
+    case 26100:
+    case 26200:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static_assert(sizeof(RequestHeader) == 8);
+static_assert(sizeof(HotkeyIdentity) == 12);
+static_assert(sizeof(RemoveRequest) == 20);
+static_assert(kEnumerateHeaderSize == 8);
 
 #ifdef _WIN32
 inline constexpr DWORD kIoctlHotkey =

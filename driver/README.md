@@ -1,6 +1,9 @@
 # HotKeyHub Driver
 
-The first repository bootstrap intentionally does not copy OpenArk's kernel driver code.
+The repository contains the user-mode protocol. Full ownership details and
+release require `HotKeyHubDrv.sys`; the native client does not turn user-mode
+conflict probes into application records because Windows does not expose the
+owning PID/path through that API.
 
 The driver milestone is deliberately small:
 
@@ -9,6 +12,10 @@ The driver milestone is deliberately small:
 3. support `Remove`
 4. return only the metadata HotKeyHub needs
 5. fail closed on unknown Windows builds
+
+When the device is unavailable, the native client reports `driver-unavailable`
+and keeps the list empty so that the formal list never contains guessed or
+unattributed application data.
 
 The user-mode protocol lives in:
 
