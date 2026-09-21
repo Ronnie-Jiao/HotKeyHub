@@ -17,5 +17,9 @@ CMakeUserPresets.json
 *.sys
 *.inf
 *.cat
+driver/test/current/bin/
+driver/test/current/obj/
+driver/test/current/*-bin/
+driver/test/current/*-obj/
 Thumbs.db
 .DS_Store

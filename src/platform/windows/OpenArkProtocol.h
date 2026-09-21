@@ -15,6 +15,8 @@ namespace HotKeyHub::OpenArkProtocol {
 inline constexpr wchar_t kDevicePath[] = L"\\\\.\\OpenArkDrv";
 inline constexpr std::uint32_t kDriverType = 41827;
 inline constexpr std::uint32_t kHotkeyIoctlFunction = 0x900;
+inline constexpr std::uint32_t kHotkeyPlaceholderId = 0x99887766;
+inline constexpr std::uint32_t kMaxProbeVirtualKey = 0x80;
 inline constexpr std::size_t kMaxResponseBytes = 4 * 1024 * 1024;
 inline constexpr std::uint32_t kMaxResponseRecords = 65536;
 

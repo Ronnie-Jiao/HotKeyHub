@@ -8,6 +8,7 @@
 #include <QByteArray>
 #include <QString>
 
+#include <array>
 #include <cstddef>
 #include <cstring>
 #include <utility>
@@ -52,6 +53,43 @@ UniqueHandle openDevice(const wchar_t* devicePath)
         FILE_ATTRIBUTE_NORMAL,
         nullptr));
 }
+
+class OpenArkHotkeyProbe {
+public:
+    OpenArkHotkeyProbe()
+    {
+        for (UINT virtualKey = 1;
+             virtualKey <= OpenArkProtocol::kMaxProbeVirtualKey;
+             ++virtualKey) {
+            if (RegisterHotKey(
+                    nullptr,
+                    OpenArkProtocol::kHotkeyPlaceholderId + virtualKey,
+                    MOD_ALT | MOD_NOREPEAT,
+                    virtualKey)) {
+                registered_[virtualKey] = true;
+            }
+        }
+    }
+
+    ~OpenArkHotkeyProbe()
+    {
+        for (UINT virtualKey = 1;
+             virtualKey <= OpenArkProtocol::kMaxProbeVirtualKey;
+             ++virtualKey) {
+            if (registered_[virtualKey]) {
+                UnregisterHotKey(
+                    nullptr,
+                    OpenArkProtocol::kHotkeyPlaceholderId + virtualKey);
+            }
+        }
+    }
+
+    OpenArkHotkeyProbe(const OpenArkHotkeyProbe&) = delete;
+    OpenArkHotkeyProbe& operator=(const OpenArkHotkeyProbe&) = delete;
+
+private:
+    std::array<bool, OpenArkProtocol::kMaxProbeVirtualKey + 1> registered_{};
+};
 
 QString win32ErrorMessage(DWORD error)
 {
@@ -135,68 +173,108 @@ bool scanOpenArkDriver(
         return false;
     }
 
+    // OpenArk's driver locates the Win32k hotkey table after user mode has
+    // materialized the per-key slots with temporary registrations.
+    const OpenArkHotkeyProbe hotkeyProbe;
     DWORD operation = static_cast<DWORD>(OpenArkProtocol::Operation::Enumerate);
-    QByteArray output(
-        static_cast<qsizetype>(OpenArkProtocol::kMaxResponseBytes),
-        Qt::Uninitialized);
     DWORD returned = 0;
-    const BOOL ok = DeviceIoControl(
+    BOOL ok = DeviceIoControl(
         driver,
         OpenArkProtocol::kIoctlHotkey,
         &operation,
         sizeof(operation),
-        output.data(),
-        static_cast<DWORD>(output.size()),
+        nullptr,
+        0,
         &returned,
         nullptr);
 
     if (!ok) {
-        if (errorMessage) {
-            *errorMessage = QStringLiteral("测试驱动读取失败：%1")
-                                .arg(win32ErrorMessage(GetLastError()));
+        const DWORD error = GetLastError();
+        if (error != ERROR_MORE_DATA || returned == 0 ||
+            returned > OpenArkProtocol::kMaxResponseBytes) {
+            if (errorMessage) {
+                *errorMessage = error == ERROR_GEN_FAILURE
+                    ? QStringLiteral(
+                        "测试驱动已连接，但无法解析当前 Windows 版本的热键表。"
+                        "请加载针对当前系统编译的测试驱动。")
+                    : QStringLiteral("测试驱动读取失败（错误码 %1）：%2")
+                          .arg(error)
+                          .arg(win32ErrorMessage(error));
+            }
+            return false;
         }
-        return false;
-    }
 
-    if (returned < OpenArkProtocol::kEnumerateHeaderSize) {
-        if (errorMessage) {
-            *errorMessage = QStringLiteral("测试驱动返回的数据不完整。");
+        QByteArray output(
+            static_cast<qsizetype>(returned),
+            Qt::Uninitialized);
+        ok = DeviceIoControl(
+            driver,
+            OpenArkProtocol::kIoctlHotkey,
+            &operation,
+            sizeof(operation),
+            output.data(),
+            static_cast<DWORD>(output.size()),
+            &returned,
+            nullptr);
+        if (!ok) {
+            const DWORD retryError = GetLastError();
+            if (errorMessage) {
+                *errorMessage = retryError == ERROR_GEN_FAILURE
+                    ? QStringLiteral(
+                        "测试驱动已连接，但无法解析当前 Windows 版本的热键表。"
+                        "请加载针对当前系统编译的测试驱动。")
+                    : QStringLiteral("测试驱动读取失败（错误码 %1）：%2")
+                          .arg(retryError)
+                          .arg(win32ErrorMessage(retryError));
+            }
+            return false;
         }
-        return false;
-    }
 
-    const auto* response =
-        reinterpret_cast<const OpenArkProtocol::EnumerateResponse*>(output.constData());
-    if (!OpenArkProtocol::isResponseShapeSafe(response->count, returned)) {
-        if (errorMessage) {
-            *errorMessage = QStringLiteral("测试驱动返回了无效的热键记录数量。");
+        if (returned < OpenArkProtocol::kEnumerateHeaderSize) {
+            if (errorMessage) {
+                *errorMessage = QStringLiteral("测试驱动返回的数据不完整。");
+            }
+            return false;
         }
-        return false;
-    }
 
-    result->reserve(static_cast<qsizetype>(response->count));
-    for (std::uint32_t i = 0; i < response->count; ++i) {
-        const auto& record = response->records[i];
-        HotkeyItem item;
-        item.backend = QStringLiteral("openark");
-        item.pid = record.pid;
-        item.tid = record.tid;
-        item.virtualKey = record.virtualKey;
-        item.modifiers = static_cast<quint32>(record.modifiers1) |
-            static_cast<quint32>(record.modifiers2);
-        item.hotkeyId = record.hotkeyId;
-        item.windowHandle = static_cast<quintptr>(record.windowHandle);
-        item.hotkeyObject = static_cast<quintptr>(record.hotkeyObject);
+        const auto* response =
+            reinterpret_cast<const OpenArkProtocol::EnumerateResponse*>(output.constData());
+        if (!OpenArkProtocol::isResponseShapeSafe(response->count, returned)) {
+            if (errorMessage) {
+                *errorMessage = QStringLiteral("测试驱动返回了无效的热键记录数量。");
+            }
+            return false;
+        }
 
-        const ProcessInfo process = ProcessResolver::resolve(
-            item.pid,
-            item.windowHandle,
-            openArkProcessName(record));
-        item.processName = process.processName;
-        item.processPath = process.processPath;
-        item.windowTitle = process.windowTitle;
-        item.hotkey = formatHotkey(item.modifiers, item.virtualKey);
-        result->push_back(std::move(item));
+        result->reserve(static_cast<qsizetype>(response->count));
+        for (std::uint32_t i = 0; i < response->count; ++i) {
+            const auto& record = response->records[i];
+            HotkeyItem item;
+            item.backend = QStringLiteral("openark");
+            item.pid = record.pid;
+            item.tid = record.tid;
+            item.virtualKey = record.virtualKey;
+            item.modifiers = static_cast<quint32>(record.modifiers1) |
+                static_cast<quint32>(record.modifiers2);
+            item.hotkeyId = record.hotkeyId;
+            item.windowHandle = static_cast<quintptr>(record.windowHandle);
+            item.hotkeyObject = static_cast<quintptr>(record.hotkeyObject);
+
+            const ProcessInfo process = ProcessResolver::resolve(
+                item.pid,
+                item.windowHandle,
+                openArkProcessName(record));
+            item.processName = process.processName;
+            item.processPath = process.processPath;
+            item.windowTitle = process.windowTitle;
+            item.hotkey = formatHotkey(item.modifiers, item.virtualKey);
+            result->push_back(std::move(item));
+        }
+
+        if (errorMessage) {
+            errorMessage->clear();
+        }
+        return true;
     }
 
     if (errorMessage) {
