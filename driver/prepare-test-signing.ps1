@@ -3,10 +3,18 @@
 
 [CmdletBinding()]
 param(
-    [string]$DriverPath = (Join-Path -Path $PSScriptRoot -ChildPath 'test\OpenArkDrv64.sys')
+    [string]$DriverPath = ''
 )
 
 $ErrorActionPreference = 'Stop'
+
+$scriptRoot = $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($scriptRoot)) {
+    $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+}
+if ([string]::IsNullOrWhiteSpace($DriverPath)) {
+    $DriverPath = Join-Path -Path $scriptRoot -ChildPath 'test\OpenArkDrv64.sys'
+}
 
 if (-not (Test-Path -LiteralPath $DriverPath -PathType Leaf)) {
     throw "Test driver was not found: $DriverPath"
