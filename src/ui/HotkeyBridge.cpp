@@ -2,8 +2,11 @@
 
 #include "platform/windows/HotkeyFormatter.h"
 
+#include <QBuffer>
 #include <QDesktopServices>
+#include <QFileIconProvider>
 #include <QFileInfo>
+#include <QImage>
 #include <QUrl>
 
 namespace HotKeyHub {
@@ -35,6 +38,33 @@ QString hexValue(quintptr value)
         QString::number(static_cast<qulonglong>(value), 16).toUpper());
 }
 
+QString encodeApplicationIcon(const QString& processPath)
+{
+    const QFileInfo file(processPath);
+    if (!file.exists() || !file.isFile()) {
+        return {};
+    }
+
+    const QIcon icon = QFileIconProvider().icon(file);
+    if (icon.isNull()) {
+        return {};
+    }
+
+    const QImage image = icon.pixmap(QSize(48, 48)).toImage();
+    if (image.isNull()) {
+        return {};
+    }
+
+    QByteArray png;
+    QBuffer buffer(&png);
+    if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG")) {
+        return {};
+    }
+
+    return QStringLiteral("data:image/png;base64,")
+        + QString::fromLatin1(png.toBase64());
+}
+
 } // namespace
 
 HotkeyBridge::HotkeyBridge(HotkeyService* service, QObject* parent)
@@ -56,7 +86,7 @@ QVariantMap HotkeyBridge::result(bool ok, const QString& error) const
     return value;
 }
 
-QVariantMap HotkeyBridge::itemToMap(const HotkeyItem& item) const
+QVariantMap HotkeyBridge::itemToMap(const HotkeyItem& item)
 {
     QVariantMap value;
     const bool canRelease = item.pid != 0 && item.hotkeyId != 0;
@@ -77,6 +107,16 @@ QVariantMap HotkeyBridge::itemToMap(const HotkeyItem& item) const
     value.insert(QStringLiteral("exe"), fallbackExecutable);
     value.insert(QStringLiteral("icon"), icon);
     value.insert(QStringLiteral("iconClass"), QStringLiteral("teal"));
+    if (!item.processPath.isEmpty()) {
+        const auto cached = iconCache_.constFind(item.processPath);
+        const QString iconSource = cached == iconCache_.constEnd()
+            ? encodeApplicationIcon(item.processPath)
+            : cached.value();
+        if (cached == iconCache_.constEnd()) {
+            iconCache_.insert(item.processPath, iconSource);
+        }
+        value.insert(QStringLiteral("iconSource"), iconSource);
+    }
     value.insert(
         QStringLiteral("pid"),
         canRelease ? QStringLiteral("%1 / %2").arg(item.pid).arg(item.tid)

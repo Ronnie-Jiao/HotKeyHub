@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QHash>
 #include <QVariantMap>
 
 #include "core/HotkeyService.h"
@@ -24,9 +25,10 @@ public:
 
 private:
     QVariantMap result(bool ok, const QString& error = {}) const;
-    QVariantMap itemToMap(const HotkeyItem& item) const;
+    QVariantMap itemToMap(const HotkeyItem& item);
 
     HotkeyService* service_ = nullptr;
+    QHash<QString, QString> iconCache_;
 };
 
 } // namespace HotKeyHub

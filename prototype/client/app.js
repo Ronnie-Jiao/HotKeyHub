@@ -21,6 +21,39 @@ function parseNativeShortcut(value){
   return virtualKey?{modifiers,virtualKey}:null;
 }
 
+function normalizeSearchText(value){
+  return String(value??'').trim().toLowerCase().replace(/\s+/g,' ');
+}
+
+function normalizeHotkey(value){
+  return String(value??'').split('+').map(x=>normalizeSearchText(x)).filter(Boolean).join('+');
+}
+
+function hotkeySearchValue(item){
+  return normalizeHotkey(Array.isArray(item.keys)?item.keys.join('+'):item.hotkey);
+}
+
+function hotkeyPartCount(item){
+  return hotkeySearchValue(item).split('+').filter(Boolean).length;
+}
+
+function searchFieldRank(value, query){
+  const normalized=normalizeSearchText(value);
+  if(!normalized)return Number.POSITIVE_INFINITY;
+  if(normalized===query)return 0;
+  if(normalized.startsWith(query))return 1;
+  if(normalized.includes(query))return 2;
+  return Number.POSITIVE_INFINITY;
+}
+
+function hotkeySearchRank(item, hotkeyQuery){
+  const hotkey=hotkeySearchValue(item);
+  if(hotkey===hotkeyQuery)return 0;
+  if(hotkey.startsWith(hotkeyQuery))return 1;
+  if(hotkey.includes(hotkeyQuery))return 2;
+  return Number.POSITIVE_INFINITY;
+}
+
 function hotkeyHub(){
   return {
     page:'list', settingsTab:'general', selectedId:1, search:'', modifyOpen:false, releaseOpen:false,
@@ -47,9 +80,33 @@ function hotkeyHub(){
     ],
     get selected(){return this.hotkeys.find(x=>x.id===this.selectedId)||this.hotkeys[0]||null},
     get filteredHotkeys(){
-      const q=this.search.trim().toLowerCase();
+      const q=normalizeSearchText(this.search);
       if(!q)return this.hotkeys;
-      return this.hotkeys.filter(h=>[h.keys.join(' + '),h.app,h.exe,h.path].some(v=>v.toLowerCase().includes(q)));
+      const hotkeyQuery=normalizeHotkey(q);
+      return this.hotkeys
+        .map((item,index)=>({
+          item,
+          index,
+          hotkeyRank:hotkeySearchRank(item,hotkeyQuery),
+          appRank:searchFieldRank(item.app,q),
+          exeRank:searchFieldRank(item.exe,q),
+          pathRank:searchFieldRank(item.path,q)
+        }))
+        .filter(result=>Number.isFinite(Math.min(result.hotkeyRank,result.appRank,result.exeRank,result.pathRank)))
+        .sort((a,b)=>{
+          // An exact shortcut match is the strongest signal: searching "alt"
+          // must put the standalone Alt registration before Alt combinations.
+          if(a.hotkeyRank!==b.hotkeyRank)return a.hotkeyRank-b.hotkeyRank;
+          if(a.hotkeyRank<Number.POSITIVE_INFINITY){
+            const partCountDelta=hotkeyPartCount(a.item)-hotkeyPartCount(b.item);
+            if(partCountDelta!==0)return partCountDelta;
+          }
+          const aTextRank=Math.min(a.appRank,a.exeRank,a.pathRank);
+          const bTextRank=Math.min(b.appRank,b.exeRank,b.pathRank);
+          if(aTextRank!==bTextRank)return aTextRank-bTextRank;
+          return a.index-b.index;
+        })
+        .map(result=>result.item);
     },
     get filteredHistory(){return this.historyFilter==='all'?this.history:this.history.filter(h=>h.type===this.historyFilter)},
     init(){
