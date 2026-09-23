@@ -2,6 +2,8 @@
 
 HotKeyHub is a lightweight Windows hotkey inspector and manager.
 
+项目 Wiki：[`docs/wiki/README.md`](docs/wiki/README.md)，包括[修改记录](docs/wiki/修改记录.md)。
+
 ## MVP
 
 - Scan registered global hotkeys
