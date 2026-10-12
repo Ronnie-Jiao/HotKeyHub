@@ -154,7 +154,7 @@ function hotkeyHub(){
         return;
       }
       this.history.unshift({time:new Date().toLocaleString('zh-CN',{hour12:false}),type:'release',typeName:'释放热键',keys:[...s.keys],app:s.app,exe:s.exe,icon:s.icon,iconClass:s.iconClass,result:'成功'});
-      this.hotkeys=this.hotkeys.filter(h=>h.id!==s.id); this.selectedId=this.hotkeys[0]?.id||null; this.releaseOpen=false; this.notify('已释放 '+s.keys.join(' + ')+'，原应用重新启动后可能再次注册');
+      this.hotkeys=this.hotkeys.filter(h=>h.id!==s.id); this.selectedId=this.hotkeys[0]?.id||null; this.releaseOpen=false; this.notify('已释放 '+s.keys.join(' + '));
     },
     saveModify(newValue,mode){
       const s=this.selected;if(!s)return;
@@ -189,7 +189,6 @@ function hotkeyHub(){
       this.conflictResult=found?{available:false,hotkey:raw,item:found}:{available:true,hotkey:raw};
       this.history.unshift({time:new Date().toLocaleString('zh-CN',{hour12:false}),type:'conflict',typeName:'冲突检测',keys:raw.split('+').map(x=>x.trim()),app:found?found.app:'—',exe:found?found.exe:'—',icon:found?found.icon:'✓',iconClass:found?found.iconClass:'teal',result:found?'发现冲突':'无冲突'});
     },
-    useCombo(v){this.conflictInput=v;this.detectConflict()},
     copyPath(){if(this.selected){navigator.clipboard?.writeText(this.selected.path);this.notify(this.selected.canRelease===false?'当前没有可用的程序路径':'已复制程序路径')}},
     openLocation(){
       if(!this.selected)return;
