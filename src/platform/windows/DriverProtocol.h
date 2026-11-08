@@ -78,7 +78,8 @@ inline constexpr bool isResponseShapeSafe(
 inline constexpr bool isSupportedWindowsBuild(std::uint32_t build) noexcept
 {
     // The driver relies on private Windows internals. Keep this allow-list
-    // explicit and fail closed when a new Windows build has not been checked.
+    // explicit for operations that can mutate the hotkey table, and fail
+    // closed when a new Windows build has not been checked.
     switch (build) {
     case 19041:
     case 19042:
@@ -94,6 +95,14 @@ inline constexpr bool isSupportedWindowsBuild(std::uint32_t build) noexcept
     default:
         return false;
     }
+}
+
+inline constexpr bool isCandidateScanWindowsBuild(std::uint32_t build) noexcept
+{
+    // Windows 11 26H2 (26300) shares its servicing branch with 24H2/25H2.
+    // Permit read-only enumeration to reach the test driver's runtime layout
+    // checks, but do not treat this as validation for removing a hotkey.
+    return build == 26300 || isSupportedWindowsBuild(build);
 }
 
 static_assert(sizeof(RequestHeader) == 8);

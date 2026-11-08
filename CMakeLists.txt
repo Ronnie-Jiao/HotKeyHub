@@ -10,7 +10,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Quick WebChannelQuick WebEngineQuick)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Quick WebChannelQuick WebEngineQuick Network)
 
 qt_standard_project_setup()
 set(CMAKE_AUTORCC ON)
@@ -23,6 +23,8 @@ qt_add_executable(HotKeyHub WIN32
     src/ui/MainWindow.cpp
     src/ui/HotkeyBridge.h
     src/ui/HotkeyBridge.cpp
+    src/ui/UpdateChecker.h
+    src/ui/UpdateChecker.cpp
     src/ui/client_host.qrc
     src/platform/windows/DriverProtocol.h
     src/platform/windows/OpenArkProtocol.h
@@ -35,11 +37,13 @@ qt_add_executable(HotKeyHub WIN32
 )
 
 target_include_directories(HotKeyHub PRIVATE src)
+target_compile_definitions(HotKeyHub PRIVATE HOTKEYHUB_VERSION="${PROJECT_VERSION}")
 target_link_libraries(HotKeyHub PRIVATE
     Qt6::Widgets
     Qt6::Quick
     Qt6::WebChannelQuick
     Qt6::WebEngineQuick
+    Qt6::Network
 )
 
 if(WIN32)

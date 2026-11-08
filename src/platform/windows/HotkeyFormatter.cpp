@@ -72,7 +72,7 @@ QString formatHotkey(quint32 modifiers, quint32 virtualKey)
         parts << keyName;
     }
 
-    return parts.isEmpty() ? QStringLiteral("Unknown") : parts.join(QStringLiteral(" + "));
+    return parts.isEmpty() ? QStringLiteral("未知") : parts.join(QStringLiteral(" + "));
 }
 
 } // namespace HotKeyHub

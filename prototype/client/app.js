@@ -2,6 +2,26 @@ function isNativeHotkeyClient(){
   return Boolean(window.qt && window.qt.webChannelTransport && window.QWebChannel);
 }
 
+// Release manifest published next to the installer. The native client fetches
+// it through the update checker; the browser prototype reads it directly.
+const UPDATE_MANIFEST_URL='http://106.55.34.191/hotkeyhub/latest.json';
+const PROTOTYPE_VERSION='0.1.0';
+
+function compareVersions(left,right){
+  const segments=value=>String(value??'').split('-')[0].split('.')
+    .map(part=>Number.parseInt(part,10))
+    .filter(part=>Number.isFinite(part));
+  const a=segments(left);
+  const b=segments(right);
+  const count=Math.max(a.length,b.length);
+  for(let index=0;index<count;index++){
+    const av=a[index]||0;
+    const bv=b[index]||0;
+    if(av!==bv)return av<bv?-1:1;
+  }
+  return 0;
+}
+
 function parseNativeShortcut(value){
   const parts=value.split('+').map(x=>x.trim()).filter(Boolean);
   if(!parts.length)return null;
@@ -59,6 +79,7 @@ function hotkeyHub(){
     page:'list', settingsTab:'general', selectedId:1, search:'', modifyOpen:false, releaseOpen:false,
     toast:'', conflictInput:'Ctrl + Shift + Space', conflictResult:null, historyFilter:'all',
     nativeMode:false, nativeBridge:null, nativeError:'',
+    update:{phase:'idle',current:'',latest:'',notes:[],url:'',error:''}, updateOpen:false, updateChecker:null, dismissedUpdateVersions:[],
     settings:{startup:false,autoScan:true,showSystem:true,showAdvanced:true,confirmDelete:true,protectSystem:true},
     hotkeys:[
       {id:1,keys:['Alt'],app:'腾讯电脑管家',exe:'MiniHomePagePro.exe',icon:'盾',iconClass:'blue',pid:'65208 / 63612',path:'C:\\Users\\22567\\QOPCMgr\\18.2.30648.204\\MiniHomePagePro.exe',window:'腾讯电脑管家 - 实时防护中',company:'腾讯科技（深圳）有限公司',desc:'腾讯电脑管家',version:'18.2.30648.204',type:'全局热键（系统级）',hotkeyId:'0x000003F2 (1010)',hwnd:'0x0018053A (1575226)',thread:'63612',object:'RegisterHotKey (User32.dll)',created:'2025-05-24 14:32:18'},
@@ -117,11 +138,106 @@ function hotkeyHub(){
       this.selectedId=null;
       new QWebChannel(window.qt.webChannelTransport, channel=>{
         this.nativeBridge=channel.objects.hotkeyBridge;
+        this.updateChecker=channel.objects.updateChecker;
+        this.bindUpdateCheck();
         this.refresh();
       });
     },
     nav(p){this.page=p; this.modifyOpen=false; this.releaseOpen=false; window.scrollTo(0,0)},
     notify(msg){this.toast=msg; clearTimeout(this._tt); this._tt=setTimeout(()=>this.toast='',2200)},
+    bindUpdateCheck(){
+      if(!this.updateChecker)return;
+      this.syncDismissedVersions();
+      if(this.updateChecker.dismissedVersionsChanged){
+        this.updateChecker.dismissedVersionsChanged.connect(()=>this.syncDismissedVersions());
+      }
+      this.updateChecker.stateChanged.connect(state=>this.applyUpdateState(state));
+      this.checkUpdate(true);
+    },
+    syncDismissedVersions(){
+      const versions=this.updateChecker?.dismissedVersions;
+      this.dismissedUpdateVersions=Array.isArray(versions)?versions.slice():[];
+    },
+    isUpdateVersionDismissed(version){
+      if(!version)return false;
+      if(this.nativeMode&&this.dismissedUpdateVersions.includes(version))return true;
+      try{
+        const versions=JSON.parse(window.localStorage.getItem('hotkeyhub.dismissedUpdateVersions')||'[]');
+        return Array.isArray(versions)&&versions.includes(version);
+      }catch(error){return false}
+    },
+    dismissUpdate(){
+      const version=String(this.update.latest||'').trim();
+      if(version){
+        if(this.nativeMode&&this.updateChecker&&this.updateChecker.dismissUpdateVersion){
+          if(!this.dismissedUpdateVersions.includes(version))this.dismissedUpdateVersions=[...this.dismissedUpdateVersions,version];
+          this.updateChecker.dismissUpdateVersion(version);
+        }
+        try{
+          const saved=JSON.parse(window.localStorage.getItem('hotkeyhub.dismissedUpdateVersions')||'[]');
+          const versions=Array.isArray(saved)?saved:[];
+          if(!versions.includes(version))versions.push(version);
+          window.localStorage.setItem('hotkeyhub.dismissedUpdateVersions',JSON.stringify(versions));
+        }catch(error){}
+      }
+      this.updateOpen=false;
+    },
+    applyUpdateState(state){
+      if(!state)return;
+      const phase=state.phase||'idle';
+      this.update={
+        phase,
+        current:state.currentVersion||this.update.current,
+        latest:state.latestVersion||this.update.latest,
+        notes:Array.isArray(state.notes)?state.notes:[],
+        url:state.downloadUrl||'',
+        error:state.error||''
+      };
+      if(phase==='available'){
+        if(this.silentUpdateCheck&&this.isUpdateVersionDismissed(this.update.latest)){
+          this.updateOpen=false;
+          return;
+        }
+        this.updateOpen=true;
+        return;
+      }
+      if(this.silentUpdateCheck)return;
+      if(phase==='latest')this.notify('当前已是最新版本 '+this.update.current);
+      if(phase==='error')this.notify(this.update.error||'检查更新失败');
+    },
+    checkUpdate(silent){
+      this.silentUpdateCheck=Boolean(silent);
+      if(this.nativeMode){
+        if(!this.updateChecker){this.notify('本地服务尚未连接');return}
+        this.updateChecker.check();
+        return;
+      }
+      this.update={...this.update,phase:'checking'};
+      fetch(UPDATE_MANIFEST_URL,{cache:'no-store'})
+        .then(response=>{if(!response.ok)throw new Error(String(response.status));return response.json()})
+        .then(manifest=>{
+          const installer=manifest.installer||{};
+          this.applyUpdateState({
+            phase:compareVersions(manifest.version,PROTOTYPE_VERSION)>0?'available':'latest',
+            currentVersion:PROTOTYPE_VERSION,
+            latestVersion:manifest.version,
+            notes:manifest.notes||[],
+            downloadUrl:installer.url||manifest.downloadUrl||''
+          });
+        })
+        .catch(()=>this.applyUpdateState({phase:'error',currentVersion:PROTOTYPE_VERSION,error:'无法连接更新服务器'}));
+    },
+    downloadUpdate(){
+      const url=this.update.url;
+      if(!url){this.notify('暂无可用的安装包');return}
+      this.updateOpen=false;
+      this.openExternal(url);
+    },
+    openExternal(url){
+      if(!url)return;
+      if(this.nativeMode&&this.updateChecker){this.updateChecker.openLink(url);return}
+      window.open(url,'_blank','noopener');
+    },
     refresh(){
       if(this.nativeMode){
         if(!this.nativeBridge){this.nativeError='正在连接本地服务…';return}

@@ -1,0 +1,18 @@
+.option-stack{display:grid;gap:14px}
+.option-card{padding:20px 22px}
+.field-grid{display:grid;grid-template-columns:118px 1fr;gap:10px 14px;align-items:center}
+.field-grid label{font-size:13px;color:var(--muted)}
+.option-list{display:grid;gap:2px;margin-top:6px}
+.option-list .check-row{min-height:44px;border-bottom:1px solid #EEF3F4;width:100%}
+.option-list .check-row:last-child{border-bottom:0}
+.option-list .check-text{font-size:14px;color:#2C4F63}
+.option-list .check-row .box{margin-right:2px}
+.simulate-badge{display:inline-flex;align-items:center;gap:6px;margin-top:14px;padding:6px 10px;border-radius:999px;background:var(--warning-soft);color:#8A651A;font-size:12px;font-weight:700}
+
+.summary-line{display:flex;flex-wrap:wrap;gap:10px 20px;margin-top:14px;padding:12px 16px;border-radius:10px;background:var(--surface-2);color:#55707F;font-size:12px}
+.summary-line b{color:#29485A}
+
+@media(max-width:760px){
+  .field-grid{grid-template-columns:1fr}
+  .option-card{padding:16px}
+}

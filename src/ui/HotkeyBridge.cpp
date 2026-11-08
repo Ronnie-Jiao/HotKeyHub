@@ -155,7 +155,7 @@ QVariantMap HotkeyBridge::itemToMap(const HotkeyItem& item)
 QVariantMap HotkeyBridge::scan()
 {
     if (!service_) {
-        return result(false, QStringLiteral("The hotkey service is unavailable."));
+        return result(false, QStringLiteral("热键服务当前不可用。"));
     }
 
     QString error;
@@ -178,7 +178,7 @@ QVariantMap HotkeyBridge::release(
     const QString& backend)
 {
     if (!service_) {
-        return result(false, QStringLiteral("The hotkey service is unavailable."));
+        return result(false, QStringLiteral("热键服务当前不可用。"));
     }
 
     HotkeyItem item;
@@ -195,7 +195,7 @@ QVariantMap HotkeyBridge::release(
 QVariantMap HotkeyBridge::checkConflict(quint32 modifiers, quint32 virtualKey)
 {
     if (!service_) {
-        return result(false, QStringLiteral("The hotkey service is unavailable."));
+        return result(false, QStringLiteral("热键服务当前不可用。"));
     }
 
     QString error;
@@ -213,14 +213,14 @@ QVariantMap HotkeyBridge::openLocation(const QString& processPath)
 {
     const QFileInfo file(processPath);
     if (processPath.trimmed().isEmpty() || !file.exists()) {
-        return result(false, QStringLiteral("The process path is unavailable."));
+        return result(false, QStringLiteral("进程路径不可用。"));
     }
 
     const bool opened = QDesktopServices::openUrl(
         QUrl::fromLocalFile(file.absolutePath()));
     return result(
         opened,
-        opened ? QString() : QStringLiteral("Unable to open the process location."));
+        opened ? QString() : QStringLiteral("无法打开进程所在位置。"));
 }
 
 } // namespace HotKeyHub

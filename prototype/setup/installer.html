@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>安装 热键管家</title>
+<link rel="stylesheet" href="./theme.css">
+<link rel="stylesheet" href="./installer.css">
+<script src="../client/alpine.min.js" defer></script>
+<script src="./installer.js"></script>
+</head>
+<body>
+<div class="wizard-window" x-data="installerApp()" x-cloak @keydown.escape.window="closeModal()">
+
+  <header class="win-titlebar">
+    <div class="win-brand">
+      <img src="./logo.svg" alt="">
+      <b>热键管家</b><span>HotKeyHub</span><span class="version-pill">v0.1.0</span>
+    </div>
+    <div class="win-actions">
+      <button class="win-btn close" type="button" @click="requestClose()" aria-label="关闭">×</button>
+    </div>
+  </header>
+
+  <div class="wizard-shell">
+    <aside class="wizard-aside">
+      <div class="aside-brand">
+        <img src="./logo.svg" class="aside-logo" alt="">
+        <div class="aside-name">热键管家<span>HotKeyHub</span></div>
+      </div>
+      <ol class="step-list">
+        <template x-for="s in steps" :key="s.n">
+          <li class="step-item"
+              :class="{active:currentStep===s.n && !installFailed, done:currentStep>s.n, failed:installFailed && s.n===3}">
+            <span class="step-dot" x-text="currentStep>s.n?'✓':s.n"></span>
+            <span class="step-label" x-text="s.name"></span>
+          </li>
+        </template>
+      </ol>
+      <div class="aside-version">版本 0.1.0 · 需要 Windows 10 及以上</div>
+    </aside>
+
+    <main class="wizard-main">
+
+      <!-- 1. 欢迎 -->
+      <div class="wizard-page" x-show="step===1">
+        <div class="page-head"><h1>欢迎安装 热键管家</h1></div>
+
+        <div class="panel info-panel">
+          <div class="info-row">
+            <span class="row-icon">▣</span>
+            <span class="row-label">安装位置</span>
+            <div class="path-row">
+              <input class="input" :class="{'invalid':pathError}" x-model="installPath" aria-label="安装位置">
+              <button class="btn btn-sm" type="button" @click="modal='path'">浏览…</button>
+            </div>
+          </div>
+          <div class="info-row">
+            <span class="row-icon">◈</span>
+            <span class="row-label">所需空间</span>
+            <span class="row-value">约 180 MB</span>
+          </div>
+          <div class="info-row">
+            <span class="row-icon">◆</span>
+            <span class="row-label">版本</span>
+            <span class="row-value">0.1.0</span>
+          </div>
+          <div class="info-row">
+            <span class="row-icon">◎</span>
+            <span class="row-label">发布者</span>
+            <span class="row-value">HotKeyHub Team</span>
+          </div>
+        </div>
+
+        <div class="inline-error" x-show="pathError" x-text="pathError"></div>
+
+        <div class="agree-row">
+          <label class="check-row">
+            <input type="checkbox" x-model="agreed">
+            <span class="box" :class="{on:agreed}" x-text="agreed?'✓':''"></span>
+            <span>我已阅读并同意</span>
+          </label>
+          <span class="agree-links">
+            <a href="#" @click.prevent="notify('用户协议将在正式版本中提供')">《用户协议》</a>
+            与
+            <a href="#" @click.prevent="notify('隐私政策将在正式版本中提供')">《隐私政策》</a>
+          </span>
+        </div>
+
+        <div class="page-actions">
+          <div></div>
+          <div class="actions">
+            <button class="btn" type="button" @click="requestClose()">取消</button>
+            <button class="btn btn-primary" type="button"
+                    :disabled="!agreed || !!pathError || checking" @click="next()">
+              <span x-text="checking?'正在检查…':'下一步'"></span>
+              <span x-show="!checking">→</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 安装选项 -->
+      <div class="wizard-page" x-show="step===2">
+        <div class="page-head"><h1>安装选项</h1></div>
+
+        <div class="option-stack">
+          <div class="panel option-card">
+            <div class="field-grid">
+              <label>安装路径</label>
+              <div class="path-row">
+                <input class="input" :class="{'invalid':pathError}" x-model="installPath" aria-label="安装路径">
+                <button class="btn btn-sm" type="button" @click="modal='path'">浏览…</button>
+              </div>
+              <label>开始菜单文件夹</label>
+              <input class="input" :class="{'invalid':folderError}" x-model="startFolder" aria-label="开始菜单文件夹">
+            </div>
+            <div class="inline-error" x-show="pathError" x-text="pathError"></div>
+            <div class="inline-error" x-show="folderError" x-text="folderError"></div>
+          </div>
+
+          <div class="panel option-card">
+            <div class="section-title">快捷方式与启动</div>
+            <div class="option-list">
+              <label class="check-row">
+                <input type="checkbox" x-model="options.desktop">
+                <span class="box" :class="{on:options.desktop}" x-text="options.desktop?'✓':''"></span>
+                <span class="check-text">创建桌面快捷方式</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" x-model="options.startMenu">
+                <span class="box" :class="{on:options.startMenu}" x-text="options.startMenu?'✓':''"></span>
+                <span class="check-text">创建开始菜单项</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" x-model="options.startup">
+                <span class="box" :class="{on:options.startup}" x-text="options.startup?'✓':''"></span>
+                <span class="check-text">开机时自动启动</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="panel option-card">
+            <div class="section-title">安装后行为</div>
+            <div class="option-list">
+              <label class="check-row">
+                <input type="checkbox" x-model="options.autoScan">
+                <span class="box" :class="{on:options.autoScan}" x-text="options.autoScan?'✓':''"></span>
+                <span class="check-text">安装完成后扫描系统热键</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" x-model="options.fileAssoc">
+                <span class="box" :class="{on:options.fileAssoc}" x-text="options.fileAssoc?'✓':''"></span>
+                <span class="check-text">关联 .hhk 热键配置文件</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="summary-line">
+            <span>预计占用 <b>180 MB</b></span>
+            <span>安装到 <b x-text="installPath"></b></span>
+          </div>
+          <div class="simulate-badge" x-show="simulateFail">模拟失败模式已启用</div>
+        </div>
+
+        <div class="page-actions">
+          <div></div>
+          <div class="actions">
+            <button class="btn" type="button" @click="back()">上一步</button>
+            <button class="btn btn-primary" type="button"
+                    :disabled="!!pathError || !!folderError || installing" @click="startInstall()">开始安装</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 安装中 / 失败 -->
+      <div class="wizard-page" x-show="step===3">
+        <template x-if="!installFailed">
+          <div class="page-body">
+            <div class="page-head"><h1>正在安装 热键管家</h1></div>
+
+            <div class="panel progress-card">
+              <div class="progress-top">
+                <span x-text="progressText"></span>
+                <b x-text="progress+'%'"></b>
+              </div>
+              <div class="progress-track" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-fill" :style="'width:'+progress+'%'"></div>
+              </div>
+              <div class="progress-path" x-text="installPath+'\\bin\\HotKeyHub.exe'"></div>
+            </div>
+
+            <div class="panel task-list">
+              <template x-for="(task,i) in tasks" :key="task.name">
+                <div class="task-row">
+                  <span class="task-state"
+                        :class="{done:i<currentTask || progress>=100, active:i===currentTask && progress<100, failed:false}"></span>
+                  <span x-text="task.name"></span>
+                  <span class="task-time"
+                        x-text="task.time || (i===currentTask && progress<100 ? '进行中' : '')"></span>
+                </div>
+              </template>
+            </div>
+
+            <div class="note-box"><b>安装过程中请勿关闭窗口。</b>取消安装后，已完成的步骤不会保留。</div>
+
+            <div class="page-actions">
+              <div x-show="paused">安装已暂停</div>
+              <div class="actions">
+                <button class="btn" type="button" :disabled="!installing" @click="requestCancel()">取消安装</button>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="installFailed">
+          <div class="page-body">
+            <div class="page-head"><h1>安装未完成</h1></div>
+            <div class="state-card error">
+              <div class="state-icon">!</div>
+              <div>
+                <h2>安装过程被中断</h2>
+                <p x-text="error && error.message"></p>
+                <span class="fail-code" x-text="error ? '错误代码 '+error.code : ''"></span>
+              </div>
+            </div>
+
+            <div class="panel detail-panel">
+              <div class="kv-row"><span>失败步骤</span><b x-text="error && error.task"></b></div>
+              <div class="kv-row"><span>安装位置</span><b x-text="installPath"></b></div>
+              <div class="kv-row"><span>处理建议</span><b>关闭占用该目录的程序后重试</b></div>
+            </div>
+
+            <div class="page-actions">
+              <div></div>
+              <div class="actions">
+                <button class="btn" type="button" @click="backToOptions()">返回选项</button>
+                <button class="btn btn-primary" type="button" @click="retryInstall()">重试</button>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- 4. 完成 -->
+      <div class="wizard-page" x-show="step===4">
+        <div class="complete-head">
+          <div class="complete-check">✓</div>
+          <div><h1>安装完成</h1></div>
+        </div>
+
+        <div class="panel result-grid">
+          <div class="result-row">
+            <span class="row-icon">▣</span><span class="row-label">安装位置</span>
+            <span class="row-value" x-text="installPath"></span><span class="result-ok">已就绪</span>
+          </div>
+          <div class="result-row">
+            <span class="row-icon">◆</span><span class="row-label">版本</span>
+            <span class="row-value">0.1.0</span><span class="result-ok">最新</span>
+          </div>
+          <div class="result-row">
+            <span class="row-icon">▤</span><span class="row-label">桌面快捷方式</span>
+            <span class="row-value" x-text="options.desktop?'已创建':'未创建'"></span>
+            <span class="result-muted" x-text="options.desktop?'':'未选择'"></span>
+          </div>
+          <div class="result-row">
+            <span class="row-icon">▥</span><span class="row-label">开始菜单项</span>
+            <span class="row-value" x-text="options.startMenu?'已创建':'未创建'"></span>
+            <span class="result-muted" x-text="options.startMenu?startFolder:'未选择'"></span>
+          </div>
+          <div class="result-row">
+            <span class="row-icon">↻</span><span class="row-label">开机启动</span>
+            <span class="row-value" x-text="options.startup?'已启用':'未启用'"></span>
+            <span class="result-muted" x-text="options.startup?'':'未选择'"></span>
+          </div>
+          <div class="result-row">
+            <span class="row-icon">◉</span><span class="row-label">安装后扫描</span>
+            <span class="row-value" x-text="options.autoScan?'已启用':'未启用'"></span>
+            <span class="result-muted" x-text="options.autoScan?'':'未选择'"></span>
+          </div>
+          <div class="result-row">
+            <span class="row-icon">▧</span><span class="row-label">.hhk 文件关联</span>
+            <span class="row-value" x-text="options.fileAssoc?'已关联':'未关联'"></span>
+            <span class="result-muted" x-text="options.fileAssoc?'':'未选择'"></span>
+          </div>
+          <div class="result-row">
+            <span class="row-icon">◷</span><span class="row-label">完成时间</span>
+            <span class="row-value" x-text="finishedAt || '刚刚'"></span><span class="result-ok">成功</span>
+          </div>
+        </div>
+
+        <div class="page-actions">
+          <div></div>
+          <div class="actions">
+            <button class="btn" type="button" @click="finishClosed()">完成</button>
+            <button class="btn btn-primary" type="button" @click="launch()">立即启动 热键管家 →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 已退出 -->
+      <div class="wizard-page" x-show="closed">
+        <div class="closed-view">
+          <div class="state-icon" :style="closedReason==='done'?'background:#11A38C':'background:#8A9EA6'">
+            <span x-text="closedReason==='done'?'✓':'×'"></span>
+          </div>
+          <h1 x-text="closedReason==='done'?'安装已完成':'安装向导已退出'"></h1>
+          <p x-text="closedReason==='done'?'你可以关闭此窗口。':'未安装任何内容。'"></p>
+          <div class="actions">
+            <button class="btn" type="button" @click="reopen()" x-text="closedReason==='done'?'重新查看':'重新开始'"></button>
+            <button class="btn btn-primary" type="button" x-show="closedReason==='done'" @click="launch()">打开热键管家</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- 选择安装位置 -->
+  <div class="modal-backdrop" x-show="modal==='path'" @click.self="closeModal()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="path-title">
+      <h3 id="path-title">选择安装位置</h3>
+      <div class="modal-list">
+        <template x-for="p in pathChoices" :key="p">
+          <button class="path-choice" type="button" :class="{active:installPath===p}" @click="choosePath(p)" x-text="p"></button>
+        </template>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="button" @click="closeModal()">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 取消安装 -->
+  <div class="modal-backdrop" x-show="modal==='cancel'" @click.self="closeModal()">
+    <div class="modal danger" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
+      <h3 id="cancel-title">取消安装？</h3>
+      <p>已完成的步骤不会保留，再次安装需要重新开始。</p>
+      <div class="modal-actions">
+        <button class="btn btn-danger" type="button" @click="confirmCancel()">取消安装</button>
+        <button class="btn btn-primary" type="button" @click="resumeInstall()">继续安装</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 退出向导 -->
+  <div class="modal-backdrop" x-show="modal==='close'" @click.self="closeModal()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="close-title">
+      <h3 id="close-title">退出安装向导？</h3>
+      <p>安装尚未完成，已写入的文件可能保留。</p>
+      <div class="modal-actions">
+        <button class="btn" type="button" @click="closeModal()">返回向导</button>
+        <button class="btn btn-danger" type="button" @click="exitWizard()">退出</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" x-show="toast" x-text="toast" role="status" aria-live="polite"></div>
+</div>
+</body>
+</html>

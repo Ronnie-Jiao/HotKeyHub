@@ -334,18 +334,17 @@ QList<HotkeyItem> WindowsHotkeyService::scan(QString* errorMessage)
 #ifndef _WIN32
     setStatus(HotkeyServiceStatus::UnsupportedPlatform);
     if (errorMessage) {
-        *errorMessage = QStringLiteral("HotKeyHub currently supports Windows only.");
+        *errorMessage = QStringLiteral("HotKeyHub 目前仅支持 Windows 系统。");
     }
     return result;
 #else
     DWORD build = 0;
     if (!currentWindowsBuild(&build) ||
-        !DriverProtocol::isSupportedWindowsBuild(build)) {
+        !DriverProtocol::isCandidateScanWindowsBuild(build)) {
         setStatus(HotkeyServiceStatus::UnsupportedWindowsBuild);
         if (errorMessage) {
             *errorMessage = QStringLiteral(
-                "This Windows build has not been verified for the HotKeyHub driver. "
-                "The scan was blocked for safety.");
+                "当前 Windows 版本尚未通过 HotKeyHub 驱动的兼容性验证，出于安全考虑已阻止扫描。");
         }
         return result;
     }
@@ -400,7 +399,7 @@ QList<HotkeyItem> WindowsHotkeyService::scan(QString* errorMessage)
     if (!ok) {
         setStatus(HotkeyServiceStatus::DriverIoError);
         if (errorMessage) {
-            *errorMessage = QStringLiteral("Driver enumeration failed: %1")
+            *errorMessage = QStringLiteral("驱动枚举失败：%1")
                                 .arg(win32ErrorMessage(GetLastError()));
         }
         return result;
@@ -409,7 +408,7 @@ QList<HotkeyItem> WindowsHotkeyService::scan(QString* errorMessage)
     if (returned < DriverProtocol::kEnumerateHeaderSize) {
         setStatus(HotkeyServiceStatus::InvalidDriverResponse);
         if (errorMessage) {
-            *errorMessage = QStringLiteral("Driver returned an incomplete response.");
+            *errorMessage = QStringLiteral("驱动返回的响应不完整。");
         }
         return result;
     }
@@ -420,7 +419,7 @@ QList<HotkeyItem> WindowsHotkeyService::scan(QString* errorMessage)
     if (response->protocolVersion != DriverProtocol::kProtocolVersion) {
         setStatus(HotkeyServiceStatus::ProtocolMismatch);
         if (errorMessage) {
-            *errorMessage = QStringLiteral("Driver protocol version mismatch.");
+            *errorMessage = QStringLiteral("驱动协议版本不匹配。");
         }
         return result;
     }
@@ -429,7 +428,7 @@ QList<HotkeyItem> WindowsHotkeyService::scan(QString* errorMessage)
         setStatus(HotkeyServiceStatus::InvalidDriverResponse);
         if (errorMessage) {
             *errorMessage = QStringLiteral(
-                "Driver returned an invalid record count or response size.");
+                "驱动返回的记录数量或响应大小无效。");
         }
         return result;
     }
@@ -476,7 +475,7 @@ bool WindowsHotkeyService::release(
     Q_UNUSED(item);
     setStatus(HotkeyServiceStatus::UnsupportedPlatform);
     if (errorMessage) {
-        *errorMessage = QStringLiteral("HotKeyHub currently supports Windows only.");
+        *errorMessage = QStringLiteral("HotKeyHub 目前仅支持 Windows 系统。");
     }
     return false;
 #else
@@ -484,7 +483,7 @@ bool WindowsHotkeyService::release(
         setStatus(HotkeyServiceStatus::InvalidRequest);
         if (errorMessage) {
             *errorMessage = QStringLiteral(
-                "The hotkey identity is incomplete; release was blocked for safety.");
+                "热键标识不完整，出于安全考虑已阻止释放。");
         }
         return false;
     }
@@ -495,8 +494,7 @@ bool WindowsHotkeyService::release(
         setStatus(HotkeyServiceStatus::UnsupportedWindowsBuild);
         if (errorMessage) {
             *errorMessage = QStringLiteral(
-                "This Windows build has not been verified for the HotKeyHub driver. "
-                "The release was blocked for safety.");
+                "当前 Windows 版本尚未通过 HotKeyHub 驱动的兼容性验证，出于安全考虑已阻止释放。");
         }
         return false;
     }
@@ -550,7 +548,7 @@ bool WindowsHotkeyService::release(
     if (!ok) {
         setStatus(HotkeyServiceStatus::DriverIoError);
         if (errorMessage) {
-            *errorMessage = QStringLiteral("Unable to release hotkey: %1")
+            *errorMessage = QStringLiteral("无法释放热键：%1")
                                 .arg(win32ErrorMessage(GetLastError()));
         }
         return false;
@@ -575,7 +573,7 @@ bool WindowsHotkeyService::isAvailable(
     Q_UNUSED(virtualKey);
     setStatus(HotkeyServiceStatus::UnsupportedPlatform);
     if (errorMessage) {
-        *errorMessage = QStringLiteral("HotKeyHub currently supports Windows only.");
+        *errorMessage = QStringLiteral("HotKeyHub 目前仅支持 Windows 系统。");
     }
     return false;
 #else
@@ -584,7 +582,7 @@ bool WindowsHotkeyService::isAvailable(
         (static_cast<UINT>(modifiers) & ~kKnownModifiers) != 0) {
         setStatus(HotkeyServiceStatus::InvalidRequest);
         if (errorMessage) {
-            *errorMessage = QStringLiteral("The shortcut contains an unsupported key or modifier.");
+            *errorMessage = QStringLiteral("该快捷方式包含不支持的按键或修饰键。");
         }
         return false;
     }
@@ -610,8 +608,8 @@ bool WindowsHotkeyService::isAvailable(
     if (errorMessage) {
         const DWORD error = GetLastError();
         *errorMessage = error == ERROR_HOTKEY_ALREADY_REGISTERED
-            ? QStringLiteral("This combination is already occupied or reserved by Windows.")
-            : QStringLiteral("Windows rejected this shortcut: %1")
+            ? QStringLiteral("该组合已被占用或已被 Windows 保留。")
+            : QStringLiteral("Windows 拒绝了该快捷方式：%1")
                   .arg(win32ErrorMessage(error));
     }
     return false;

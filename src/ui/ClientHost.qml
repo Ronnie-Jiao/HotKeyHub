@@ -12,7 +12,10 @@ Item {
 
     WebChannel {
         id: clientChannel
-        Component.onCompleted: registerObjects({"hotkeyBridge": hotkeyBridge})
+        Component.onCompleted: registerObjects({
+            "hotkeyBridge": hotkeyBridge,
+            "updateChecker": updateChecker
+        })
     }
 
     WebEngineView {

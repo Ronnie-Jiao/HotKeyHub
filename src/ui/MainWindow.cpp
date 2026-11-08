@@ -22,6 +22,8 @@ MainWindow::MainWindow(
       service_(std::move(service))
 {
     bridge_ = std::make_unique<HotkeyBridge>(service_.get(), this);
+    updateChecker_ = std::make_unique<UpdateChecker>(
+        QCoreApplication::applicationVersion(), this);
     setTitle(QString());
     setMinimumSize(QSize(1024, 680));
     setResizeMode(QQuickView::SizeRootObjectToView);
@@ -51,6 +53,8 @@ void MainWindow::buildUi()
     engine()->addImportPath(
         QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("qml")));
     engine()->rootContext()->setContextProperty(QStringLiteral("hotkeyBridge"), bridge_.get());
+    engine()->rootContext()->setContextProperty(
+        QStringLiteral("updateChecker"), updateChecker_.get());
     setSource(QUrl(QStringLiteral("qrc:/ClientHost.qml")));
 
     if (status() == QQuickView::Error) {

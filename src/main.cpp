@@ -14,6 +14,7 @@ int main(int argc, char* argv[])
     QApplication::setApplicationName("HotKeyHub");
     QApplication::setApplicationDisplayName(QStringLiteral("热键管家 HotKeyHub"));
     QApplication::setOrganizationName("HotKeyHub");
+    QApplication::setApplicationVersion(QStringLiteral(HOTKEYHUB_VERSION));
     app.setWindowIcon(QIcon(QStringLiteral(":/app_icon.ico")));
 
     auto service = std::make_unique<HotKeyHub::WindowsHotkeyService>();

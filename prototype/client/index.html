@@ -97,7 +97,7 @@
 
       <section class="page" x-show="page==='about'">
         <div class="page-head"><div><h1>关于</h1></div></div>
-        <div class="card about-hero"><img src="./logo.png" class="big-logo"><div><h2>热键管家 · HotKeyHub</h2><p style="font-size:12px;margin-top:8px">当前版本 0.1.0</p></div><div class="about-actions"><button class="btn btn-primary" @click="notify('当前已是最新版本 0.1.0')">↻ 检查更新</button><a class="btn" href="https://github.com/jrnzian-web/HotKeyHub" target="_blank">◉ 查看 GitHub 仓库</a><button class="btn" @click="notify('LGPL 许可说明将在正式产品中打开')">↗ 查看开源许可</button><a class="btn" href="https://github.com/jrnzian-web/HotKeyHub/issues" target="_blank">◉ 在 GitHub 提交 Issue</a></div></div>
+        <div class="card about-hero"><img src="./logo.png" class="big-logo"><div><h2>热键管家 · HotKeyHub</h2><p style="font-size:12px;margin-top:8px">当前版本 <span x-text="update.current||'0.1.0'"></span></p></div><div class="about-actions"><button class="btn btn-primary" :disabled="update.phase==='checking'" @click="update.phase==='available'?updateOpen=true:checkUpdate()"><template x-if="update.phase==='available'"><span>↓ 新版本 <span x-text="update.latest"></span></span></template><template x-if="update.phase!=='available'"><span x-text="update.phase==='checking'?'↻ 检查中…':'↻ 检查更新'"></span></template></button><a class="btn" @click="openExternal('https://github.com/Ronnie-Jiao/HotKeyHub')">◉ 查看 GitHub 仓库</a><button class="btn" @click="notify('LGPL 许可说明将在正式产品中打开')">↗ 查看开源许可</button><a class="btn" @click="openExternal('https://github.com/Ronnie-Jiao/HotKeyHub/issues')">◉ 在 GitHub 提交 Issue</a></div></div>
       </section>
 
     </main>
@@ -114,6 +114,15 @@
 
   <div class="modal-backdrop" x-show="releaseOpen" @click.self="releaseOpen=false">
     <div class="modal confirm-modal"><div class="confirm-icon">!</div><h3>确认释放热键？</h3><p>将释放 <b x-text="selected?.keys.join(' + ')"></b>，当前应用 <b x-text="selected?.app"></b> 可能在重启后重新注册该热键。</p><div class="modal-actions"><button class="btn" @click="releaseOpen=false">取消</button><button class="btn btn-danger" @click="releaseSelected()">确认释放</button></div></div>
+  </div>
+
+  <div class="modal-backdrop" x-show="updateOpen" @click.self="updateOpen=false">
+    <div class="modal update-modal">
+      <div class="modal-head"><div><h2>发现新版本 <span x-text="update.latest"></span></h2></div><button class="modal-close" @click="updateOpen=false">×</button></div>
+      <div class="form-label">更新内容</div>
+      <ul class="update-notes"><template x-for="note in update.notes" :key="note"><li x-text="note"></li></template></ul>
+      <div class="modal-actions"><button class="btn" @click="dismissUpdate()">不再提醒</button><button class="btn btn-primary" @click="downloadUpdate()">下载安装包</button></div>
+    </div>
   </div>
 
   <div class="toast" x-show="toast" x-transition><span>✓</span><span x-text="toast"></span></div>

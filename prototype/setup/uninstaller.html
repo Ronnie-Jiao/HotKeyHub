@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卸载 热键管家</title>
+<link rel="stylesheet" href="./theme.css">
+<link rel="stylesheet" href="./uninstaller.css">
+<script src="../client/alpine.min.js" defer></script>
+<script src="./uninstaller.js"></script>
+</head>
+<body>
+<div class="wizard-window" x-data="uninstallerApp()" x-cloak @keydown.escape.window="closeModal()">
+
+  <header class="win-titlebar">
+    <div class="win-brand">
+      <img src="./logo.svg" alt="">
+      <b>热键管家</b><span>HotKeyHub</span><span class="version-pill">v0.1.0</span>
+    </div>
+    <div class="win-actions">
+      <button class="win-btn close" type="button" @click="requestClose()" aria-label="关闭">×</button>
+    </div>
+  </header>
+
+  <div class="wizard-shell">
+    <aside class="wizard-aside">
+      <div class="aside-brand">
+        <img src="./logo.svg" class="aside-logo" alt="">
+        <div class="aside-name">热键管家<span>HotKeyHub</span></div>
+      </div>
+      <ol class="step-list">
+        <template x-for="s in steps" :key="s.n">
+          <li class="step-item"
+              :class="{active:currentStep===s.n && !failed, done:currentStep>s.n, failed:failed && s.n===2}">
+            <span class="step-dot" x-text="currentStep>s.n?'✓':s.n"></span>
+            <span class="step-label" x-text="s.name"></span>
+          </li>
+        </template>
+      </ol>
+      <div class="aside-version">版本 0.1.0 · 需要 Windows 10 及以上</div>
+    </aside>
+
+    <main class="wizard-main">
+
+      <!-- 1. 确认范围 -->
+      <div class="wizard-page" x-show="step===1">
+        <div class="page-head"><h1>卸载 热键管家</h1></div>
+
+        <div class="panel state-card loading" x-show="loading">
+          <div class="spinner"></div>
+          <div><h2>正在读取安装信息…</h2></div>
+        </div>
+
+        <div x-show="!loading && !!loadError">
+          <div class="state-card error">
+            <div class="state-icon">!</div>
+            <div>
+              <h2>无法读取安装信息</h2>
+              <p x-text="loadError"></p>
+            </div>
+          </div>
+          <div class="page-actions">
+            <div></div>
+            <div class="actions">
+              <button class="btn" type="button" @click="requestClose()">退出</button>
+              <button class="btn btn-primary" type="button" @click="loadInfo()">重试</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="page-body" x-show="!loading && !loadError">
+          <div class="panel summary-grid">
+            <div class="summary-item">
+              <span>版本</span><b x-text="info && info.version"></b>
+            </div>
+            <div class="summary-item span-2">
+              <span>安装位置</span><b class="mono" x-text="info && info.path"></b>
+            </div>
+            <div class="summary-item">
+              <span>安装时间</span><b x-text="info && info.installedAt"></b>
+            </div>
+            <div class="summary-item">
+              <span>占用空间</span><b x-text="info ? '约 '+info.sizeMb+' MB' : ''"></b>
+            </div>
+            <div class="summary-item">
+              <span>热键驱动</span><b x-text="info && info.driver ? '已安装' : '未安装'"></b>
+            </div>
+          </div>
+
+          <div class="partial-note" x-show="partial">上次卸载已中断，可能存在残留文件。</div>
+
+          <div class="panel scope-panel">
+            <div class="scope-title">将删除</div>
+            <ul class="scope-list">
+              <template x-for="item in requiredItems" :key="item.name">
+                <li class="scope-item">
+                  <span class="scope-check">×</span>
+                  <span x-text="item.name"></span>
+                  <span class="scope-detail" x-text="item.detail"></span>
+                </li>
+              </template>
+            </ul>
+
+            <div class="scope-title">用户数据</div>
+            <div class="data-options">
+              <label class="check-row">
+                <input type="checkbox" x-model="removeUserData">
+                <span class="box" :class="{on:removeUserData}" x-text="removeUserData?'✓':''"></span>
+                <span>同时删除用户配置与热键记录</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" x-model="removeLogs">
+                <span class="box" :class="{on:removeLogs}" x-text="removeLogs?'✓':''"></span>
+                <span>同时删除日志与缓存</span>
+              </label>
+            </div>
+            <div class="retain-note" x-show="!removeUserData">
+              用户配置保留在 <b x-text="info && info.configPath"></b>，重新安装后可继续使用。
+            </div>
+          </div>
+
+          <div class="risk-note">
+            <div class="risk-icon">!</div>
+            <div>
+              <b>卸载将永久删除上方数据，热键扫描、冲突检测与热键管理将不可用。</b>
+            </div>
+          </div>
+
+          <div class="page-actions">
+            <div></div>
+            <div class="actions">
+              <button class="btn" type="button" @click="requestClose()">取消</button>
+              <button class="btn btn-danger-solid" type="button" @click="openConfirm()">开始卸载 →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 卸载中 / 失败 -->
+      <div class="wizard-page" x-show="step===2">
+        <template x-if="!failed">
+          <div class="page-body">
+            <div class="page-head"><h1>正在卸载 热键管家</h1></div>
+
+            <div class="panel progress-card">
+              <div class="progress-top">
+                <span x-text="progressText"></span>
+                <b x-text="progress+'%'"></b>
+              </div>
+              <div class="progress-track" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-fill" :style="'width:'+progress+'%'"></div>
+              </div>
+              <div class="progress-path" x-text="info ? info.path : ''"></div>
+            </div>
+
+            <div class="panel task-list">
+              <template x-for="(task,i) in tasks" :key="task.name">
+                <div class="task-row">
+                  <span class="task-state"
+                        :class="{done:i<currentTask || progress>=100, active:i===currentTask && progress<100}"></span>
+                  <span x-text="task.name"></span>
+                  <span class="task-time"
+                        x-text="task.time || (i===currentTask && progress<100 ? '进行中' : '')"></span>
+                </div>
+              </template>
+            </div>
+
+            <div class="note-box"><b>卸载过程中请勿关闭窗口。</b>中断卸载可能留下残留文件。</div>
+
+            <div class="page-actions">
+              <div x-show="paused">卸载已暂停</div>
+              <div class="actions">
+                <button class="btn" type="button" :disabled="!installing" @click="requestCancel()">中断卸载</button>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="failed">
+          <div class="page-body">
+            <div class="page-head"><h1>卸载未完成</h1></div>
+
+            <div class="state-card error">
+              <div class="state-icon">!</div>
+              <div>
+                <h2>卸载过程被中断</h2>
+                <p x-text="error && error.message"></p>
+                <span class="fail-code" x-text="error ? '错误代码 '+error.code : ''"></span>
+              </div>
+            </div>
+
+            <div class="panel detail-panel">
+              <div class="kv-row"><span>失败步骤</span><b x-text="error && error.task"></b></div>
+              <div class="kv-row"><span>安装位置</span><b x-text="info && info.path"></b></div>
+              <div class="kv-row"><span>处理建议</span><b>退出热键管家后重试，或以管理员身份运行</b></div>
+            </div>
+
+            <div class="page-actions">
+              <div></div>
+              <div class="actions">
+                <button class="btn" type="button" @click="requestClose()">关闭</button>
+                <button class="btn btn-primary" type="button" @click="retryUninstall()">重试卸载</button>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- 3. 完成 -->
+      <div class="wizard-page" x-show="step===3">
+        <div class="complete-head">
+          <div class="complete-check">✓</div>
+          <div><h1>卸载完成</h1></div>
+        </div>
+
+        <div class="panel result-grid">
+          <div class="result-row">
+            <span class="row-icon">◆</span><span class="row-label">卸载状态</span>
+            <span class="row-value">已完成</span><span class="result-ok">成功</span>
+          </div>
+          <div class="result-row">
+            <span class="row-icon">◈</span><span class="row-label">释放空间</span>
+            <span class="row-value" x-text="freedMb+' MB'"></span><span class="result-ok">已释放</span>
+          </div>
+          <div class="result-row">
+            <span class="row-icon">⚙</span><span class="row-label">热键驱动</span>
+            <span class="row-value">已移除</span><span class="result-ok">完成</span>
+          </div>
+          <div class="result-row" x-show="!removeUserData">
+            <span class="row-icon">▤</span><span class="row-label">保留用户配置</span>
+            <span class="row-value" x-text="info && info.configPath"></span>
+            <span class="result-muted" x-text="retainedMb+' MB 未释放'"></span>
+          </div>
+          <div class="result-row">
+            <span class="row-icon">◷</span><span class="row-label">完成时间</span>
+            <span class="row-value" x-text="completedAt || '刚刚'"></span><span class="result-ok">已结束</span>
+          </div>
+        </div>
+
+        <div class="page-actions">
+          <div></div>
+          <div class="actions">
+            <a class="btn" href="./installer.html">重新安装</a>
+            <button class="btn btn-primary" type="button" @click="finishClosed()">完成</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 已退出 -->
+      <div class="wizard-page" x-show="closed">
+        <div class="closed-view">
+          <div class="state-icon" :style="closedReason==='done'?'background:#11A38C':'background:#8A9EA6'">
+            <span x-text="closedReason==='done'?'✓':'×'"></span>
+          </div>
+          <h1 x-text="closedReason==='done'?'卸载已完成':'卸载向导已退出'"></h1>
+          <p x-text="closedReason==='done'?'你可以关闭此窗口。':'未卸载任何内容。'"></p>
+          <div class="actions">
+            <button class="btn" type="button" @click="reopen()">返回向导</button>
+            <a class="btn btn-primary" href="./installer.html" x-show="closedReason==='done'">重新安装</a>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- 二次确认 -->
+  <div class="modal-backdrop" x-show="modal==='confirm'" @click.self="closeModal()">
+    <div class="modal danger" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h3 id="confirm-title">确认卸载 热键管家？</h3>
+      <div class="confirm-summary">
+        <div class="confirm-row danger"><b>将删除</b><span x-text="deleteText"></span></div>
+        <div class="confirm-row"><b>将保留</b><span x-text="keepText"></span></div>
+        <div class="confirm-row"><b>影响</b><span>卸载后无法继续使用热键扫描、冲突检测与热键管理。</span></div>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" x-model="confirmed">
+        <span class="box" :class="{on:confirmed}" x-text="confirmed?'✓':''"></span>
+        <span>我已了解上述内容</span>
+      </label>
+      <div class="modal-actions">
+        <button class="btn" type="button" @click="closeModal()">返回</button>
+        <button class="btn btn-danger-solid" type="button" :disabled="!confirmed" @click="confirmUninstall()">确认卸载</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 中断卸载 -->
+  <div class="modal-backdrop" x-show="modal==='cancel'" @click.self="closeModal()">
+    <div class="modal danger" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
+      <h3 id="cancel-title">中断卸载？</h3>
+      <p>已删除的文件不会恢复，可能留下残留文件。</p>
+      <div class="modal-actions">
+        <button class="btn btn-danger" type="button" @click="abortUninstall()">中断卸载</button>
+        <button class="btn btn-primary" type="button" @click="resumeUninstall()">继续卸载</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 退出向导 -->
+  <div class="modal-backdrop" x-show="modal==='close'" @click.self="closeModal()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="close-title">
+      <h3 id="close-title">退出卸载向导？</h3>
+      <p>卸载尚未开始，不会删除任何文件。</p>
+      <div class="modal-actions">
+        <button class="btn" type="button" @click="closeModal()">返回向导</button>
+        <button class="btn btn-danger" type="button" @click="exitWizard()">退出</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" x-show="toast" x-text="toast" role="status" aria-live="polite"></div>
+</div>
+</body>
+</html>
