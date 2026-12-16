@@ -42,16 +42,20 @@ private:
     HANDLE handle_;
 };
 
-UniqueHandle openDevice(const wchar_t* devicePath)
+UniqueHandle openDevice(const wchar_t* devicePath, DWORD* error = nullptr)
 {
-    return UniqueHandle(CreateFileW(
+    const HANDLE handle = CreateFileW(
         devicePath,
         GENERIC_READ | GENERIC_WRITE,
         0,
         nullptr,
         OPEN_EXISTING,
         FILE_ATTRIBUTE_NORMAL,
-        nullptr));
+        nullptr);
+    if (error) {
+        *error = handle == INVALID_HANDLE_VALUE ? GetLastError() : ERROR_SUCCESS;
+    }
+    return UniqueHandle(handle);
 }
 
 class OpenArkHotkeyProbe {
@@ -117,6 +121,28 @@ QString win32ErrorMessage(DWORD error)
     return result;
 }
 
+bool deviceIsMissing(DWORD error)
+{
+    return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ||
+        error == ERROR_DEV_NOT_EXIST || error == ERROR_DEVICE_NOT_CONNECTED;
+}
+
+QString deviceOpenError(DWORD error)
+{
+    if (deviceIsMissing(error)) {
+        return QStringLiteral("未找到正在运行的热键驱动。");
+    }
+    if (error == ERROR_ACCESS_DENIED) {
+        return QStringLiteral("没有访问热键驱动的权限。");
+    }
+    if (error == ERROR_SHARING_VIOLATION) {
+        return QStringLiteral("热键驱动正被占用。");
+    }
+    return QStringLiteral("无法连接热键驱动（错误码 %1）：%2")
+        .arg(error)
+        .arg(win32ErrorMessage(error));
+}
+
 bool currentWindowsBuild(DWORD* build)
 {
     if (!build) {
@@ -178,36 +204,12 @@ bool scanOpenArkDriver(
     const OpenArkHotkeyProbe hotkeyProbe;
     DWORD operation = static_cast<DWORD>(OpenArkProtocol::Operation::Enumerate);
     DWORD returned = 0;
-    BOOL ok = DeviceIoControl(
-        driver,
-        OpenArkProtocol::kIoctlHotkey,
-        &operation,
-        sizeof(operation),
-        nullptr,
-        0,
-        &returned,
-        nullptr);
-
-    if (!ok) {
-        const DWORD error = GetLastError();
-        if (error != ERROR_MORE_DATA || returned == 0 ||
-            returned > OpenArkProtocol::kMaxResponseBytes) {
-            if (errorMessage) {
-                *errorMessage = error == ERROR_GEN_FAILURE
-                    ? QStringLiteral(
-                        "测试驱动已连接，但无法解析当前 Windows 版本的热键表。"
-                        "请加载针对当前系统编译的测试驱动。")
-                    : QStringLiteral("测试驱动读取失败（错误码 %1）：%2")
-                          .arg(error)
-                          .arg(win32ErrorMessage(error));
-            }
-            return false;
-        }
-
-        QByteArray output(
-            static_cast<qsizetype>(returned),
-            Qt::Uninitialized);
-        ok = DeviceIoControl(
+    DWORD capacity = 128 * 1024;
+    QByteArray output;
+    for (;;) {
+        output.resize(static_cast<qsizetype>(capacity));
+        returned = 0;
+        const BOOL ok = DeviceIoControl(
             driver,
             OpenArkProtocol::kIoctlHotkey,
             &operation,
@@ -216,71 +218,130 @@ bool scanOpenArkDriver(
             static_cast<DWORD>(output.size()),
             &returned,
             nullptr);
-        if (!ok) {
-            const DWORD retryError = GetLastError();
-            if (errorMessage) {
-                *errorMessage = retryError == ERROR_GEN_FAILURE
-                    ? QStringLiteral(
-                        "测试驱动已连接，但无法解析当前 Windows 版本的热键表。"
-                        "请加载针对当前系统编译的测试驱动。")
-                    : QStringLiteral("测试驱动读取失败（错误码 %1）：%2")
-                          .arg(retryError)
-                          .arg(win32ErrorMessage(retryError));
-            }
-            return false;
+        if (ok) {
+            break;
         }
 
-        if (returned < OpenArkProtocol::kEnumerateHeaderSize) {
-            if (errorMessage) {
-                *errorMessage = QStringLiteral("测试驱动返回的数据不完整。");
-            }
-            return false;
-        }
-
-        const auto* response =
-            reinterpret_cast<const OpenArkProtocol::EnumerateResponse*>(output.constData());
-        if (!OpenArkProtocol::isResponseShapeSafe(response->count, returned)) {
-            if (errorMessage) {
-                *errorMessage = QStringLiteral("测试驱动返回了无效的热键记录数量。");
-            }
-            return false;
-        }
-
-        result->reserve(static_cast<qsizetype>(response->count));
-        for (std::uint32_t i = 0; i < response->count; ++i) {
-            const auto& record = response->records[i];
-            HotkeyItem item;
-            item.backend = QStringLiteral("openark");
-            item.pid = record.pid;
-            item.tid = record.tid;
-            item.virtualKey = record.virtualKey;
-            item.modifiers = static_cast<quint32>(record.modifiers1) |
-                static_cast<quint32>(record.modifiers2);
-            item.hotkeyId = record.hotkeyId;
-            item.windowHandle = static_cast<quintptr>(record.windowHandle);
-            item.hotkeyObject = static_cast<quintptr>(record.hotkeyObject);
-
-            const ProcessInfo process = ProcessResolver::resolve(
-                item.pid,
-                item.windowHandle,
-                openArkProcessName(record));
-            item.processName = process.processName;
-            item.processPath = process.processPath;
-            item.windowTitle = process.windowTitle;
-            item.hotkey = formatHotkey(item.modifiers, item.virtualKey);
-            result->push_back(std::move(item));
+        const DWORD error = GetLastError();
+        if ((error == ERROR_MORE_DATA || error == ERROR_INSUFFICIENT_BUFFER) &&
+            capacity < OpenArkProtocol::kMaxResponseBytes &&
+            returned <= OpenArkProtocol::kMaxResponseBytes) {
+            const auto nextCapacity = qMax(static_cast<std::size_t>(capacity) * 2,
+                                           static_cast<std::size_t>(returned));
+            capacity = static_cast<DWORD>(qMin(nextCapacity, OpenArkProtocol::kMaxResponseBytes));
+            continue;
         }
 
         if (errorMessage) {
-            errorMessage->clear();
+            *errorMessage = error == ERROR_GEN_FAILURE
+                ? QStringLiteral("测试驱动已连接，但无法解析当前 Windows 版本的热键表。")
+                : QStringLiteral("测试驱动读取失败（错误码 %1）：%2")
+                      .arg(error)
+                      .arg(win32ErrorMessage(error));
         }
-        return true;
+        return false;
+    }
+
+    if (returned < OpenArkProtocol::kEnumerateHeaderSize ||
+        returned > static_cast<DWORD>(output.size())) {
+        if (errorMessage) {
+            *errorMessage = QStringLiteral("测试驱动返回的数据不完整。");
+        }
+        return false;
+    }
+
+    const auto* response =
+        reinterpret_cast<const OpenArkProtocol::EnumerateResponse*>(output.constData());
+    if (!OpenArkProtocol::isResponseShapeSafe(response->count, returned)) {
+        if (errorMessage) {
+            *errorMessage = QStringLiteral("测试驱动返回了无效的热键记录数量。");
+        }
+        return false;
+    }
+
+    result->reserve(static_cast<qsizetype>(response->count));
+    for (std::uint32_t i = 0; i < response->count; ++i) {
+        const auto& record = response->records[i];
+        HotkeyItem item;
+        item.backend = QStringLiteral("openark");
+        item.pid = record.pid;
+        item.tid = record.tid;
+        item.virtualKey = record.virtualKey;
+        item.modifiers = static_cast<quint32>(record.modifiers1) |
+            static_cast<quint32>(record.modifiers2);
+        item.hotkeyId = record.hotkeyId;
+        item.windowHandle = static_cast<quintptr>(record.windowHandle);
+        item.hotkeyObject = static_cast<quintptr>(record.hotkeyObject);
+
+        const ProcessInfo process = ProcessResolver::resolve(
+            item.pid,
+            item.windowHandle,
+            openArkProcessName(record));
+        item.processName = process.processName;
+        item.processPath = process.processPath;
+        item.windowTitle = process.windowTitle;
+        item.hotkey = formatHotkey(item.modifiers, item.virtualKey);
+        result->push_back(std::move(item));
     }
 
     if (errorMessage) {
         errorMessage->clear();
     }
     return true;
+}
+
+// RegisterHotKey reports ERROR_HOTKEY_ALREADY_REGISTERED when another
+// application (or Windows itself) already owns a combination. Probing the
+// common modifier/key space needs no driver, no elevation and reads no
+// kernel structures, so the client always has a usable hotkey list.
+QList<HotkeyItem> scanUserModeHotkeys()
+{
+    constexpr UINT modifierSets[] = {
+        MOD_CONTROL,
+        MOD_ALT,
+        MOD_SHIFT,
+        MOD_CONTROL | MOD_ALT,
+        MOD_CONTROL | MOD_SHIFT,
+        MOD_ALT | MOD_SHIFT,
+        MOD_CONTROL | MOD_ALT | MOD_SHIFT,
+    };
+
+    const std::array<UINT, 63> virtualKeys = {
+        'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M',
+        'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
+        '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+        VK_F1, VK_F2, VK_F3, VK_F4, VK_F5, VK_F6,
+        VK_F7, VK_F8, VK_F9, VK_F10, VK_F11, VK_F12,
+        VK_SPACE, VK_TAB, VK_RETURN, VK_ESCAPE, VK_BACK,
+        VK_INSERT, VK_DELETE, VK_HOME, VK_END,
+        VK_PRIOR, VK_NEXT, VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN,
+    };
+
+    constexpr int kProbeId = 0xBFFD;
+    QList<HotkeyItem> items;
+    for (const UINT modifiers : modifierSets) {
+        for (const UINT virtualKey : virtualKeys) {
+            if (RegisterHotKey(
+                    nullptr,
+                    kProbeId,
+                    modifiers | MOD_NOREPEAT,
+                    virtualKey)) {
+                UnregisterHotKey(nullptr, kProbeId);
+                continue;
+            }
+            if (GetLastError() != ERROR_HOTKEY_ALREADY_REGISTERED) {
+                continue;
+            }
+
+            HotkeyItem item;
+            item.backend = QStringLiteral("probe");
+            item.modifiers = modifiers;
+            item.virtualKey = virtualKey;
+            item.hotkey = formatHotkey(modifiers, virtualKey);
+            items.push_back(std::move(item));
+        }
+    }
+    return items;
 }
 
 bool releaseOpenArkHotkey(HANDLE driver, const HotkeyItem& item, QString* errorMessage)
@@ -338,20 +399,28 @@ QList<HotkeyItem> WindowsHotkeyService::scan(QString* errorMessage)
     }
     return result;
 #else
+    // A driver provides process ownership and hotkey IDs. Without one the
+    // client still gets a usable list from user-mode probing instead of an
+    // error banner; probing never reads kernel structures and needs no elevation.
+    const auto useUserModeProbe = [this, errorMessage]() {
+        setStatus(HotkeyServiceStatus::UserModeProbe);
+        if (errorMessage) {
+            errorMessage->clear();
+        }
+        return scanUserModeHotkeys();
+    };
+
     DWORD build = 0;
     if (!currentWindowsBuild(&build) ||
         !DriverProtocol::isCandidateScanWindowsBuild(build)) {
-        setStatus(HotkeyServiceStatus::UnsupportedWindowsBuild);
-        if (errorMessage) {
-            *errorMessage = QStringLiteral(
-                "当前 Windows 版本尚未通过 HotKeyHub 驱动的兼容性验证，出于安全考虑已阻止扫描。");
-        }
-        return result;
+        return useUserModeProbe();
     }
 
-    auto driver = openDevice(DriverProtocol::kDevicePath);
+    DWORD driverOpenError = ERROR_SUCCESS;
+    auto driver = openDevice(DriverProtocol::kDevicePath, &driverOpenError);
     if (!driver.valid()) {
-        auto testDriver = openDevice(OpenArkProtocol::kDevicePath);
+        DWORD testDriverOpenError = ERROR_SUCCESS;
+        auto testDriver = openDevice(OpenArkProtocol::kDevicePath, &testDriverOpenError);
         if (testDriver.valid()) {
             QString testDriverError;
             if (scanOpenArkDriver(testDriver.get(), &result, &testDriverError)) {
@@ -361,21 +430,13 @@ QList<HotkeyItem> WindowsHotkeyService::scan(QString* errorMessage)
                 }
                 return result;
             }
-
-            setStatus(HotkeyServiceStatus::DriverIoError);
-            if (errorMessage) {
-                *errorMessage = testDriverError;
-            }
-            return result;
+            Q_UNUSED(testDriverError);
+            return useUserModeProbe();
         }
 
-        setStatus(HotkeyServiceStatus::DriverUnavailable);
-        if (errorMessage) {
-            *errorMessage = QStringLiteral(
-                "未安装或未运行 HotKeyHubDrv。测试阶段还需要管理员加载兼容驱动；"
-                "在驱动可用前不显示无法确认归属的记录。");
-        }
-        return result;
+        Q_UNUSED(driverOpenError);
+        Q_UNUSED(testDriverOpenError);
+        return useUserModeProbe();
     }
 
     DriverProtocol::RequestHeader request;
@@ -396,41 +457,16 @@ QList<HotkeyItem> WindowsHotkeyService::scan(QString* errorMessage)
         &returned,
         nullptr);
 
-    if (!ok) {
-        setStatus(HotkeyServiceStatus::DriverIoError);
-        if (errorMessage) {
-            *errorMessage = QStringLiteral("驱动枚举失败：%1")
-                                .arg(win32ErrorMessage(GetLastError()));
-        }
-        return result;
-    }
-
-    if (returned < DriverProtocol::kEnumerateHeaderSize) {
-        setStatus(HotkeyServiceStatus::InvalidDriverResponse);
-        if (errorMessage) {
-            *errorMessage = QStringLiteral("驱动返回的响应不完整。");
-        }
-        return result;
+    if (!ok || returned < DriverProtocol::kEnumerateHeaderSize) {
+        return useUserModeProbe();
     }
 
     const auto* response =
         reinterpret_cast<const DriverProtocol::EnumerateResponse*>(output.constData());
 
-    if (response->protocolVersion != DriverProtocol::kProtocolVersion) {
-        setStatus(HotkeyServiceStatus::ProtocolMismatch);
-        if (errorMessage) {
-            *errorMessage = QStringLiteral("驱动协议版本不匹配。");
-        }
-        return result;
-    }
-
-    if (!DriverProtocol::isResponseShapeSafe(response->count, returned)) {
-        setStatus(HotkeyServiceStatus::InvalidDriverResponse);
-        if (errorMessage) {
-            *errorMessage = QStringLiteral(
-                "驱动返回的记录数量或响应大小无效。");
-        }
-        return result;
+    if (response->protocolVersion != DriverProtocol::kProtocolVersion ||
+        !DriverProtocol::isResponseShapeSafe(response->count, returned)) {
+        return useUserModeProbe();
     }
 
     result.reserve(static_cast<qsizetype>(response->count));
@@ -510,14 +546,14 @@ bool WindowsHotkeyService::release(
         return false;
     }
 
+    DWORD driverOpenError = ERROR_SUCCESS;
     auto driver = openDevice(
-        useOpenArk ? OpenArkProtocol::kDevicePath : DriverProtocol::kDevicePath);
+        useOpenArk ? OpenArkProtocol::kDevicePath : DriverProtocol::kDevicePath,
+        &driverOpenError);
     if (!driver.valid()) {
         setStatus(HotkeyServiceStatus::DriverUnavailable);
         if (errorMessage) {
-            *errorMessage = useOpenArk
-                ? QStringLiteral("测试兼容驱动未安装或未运行。")
-                : QStringLiteral("HotKeyHubDrv 未安装或未运行。");
+            *errorMessage = deviceOpenError(driverOpenError);
         }
         return false;
     }

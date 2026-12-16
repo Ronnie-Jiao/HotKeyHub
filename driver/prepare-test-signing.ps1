@@ -13,7 +13,7 @@ if ([string]::IsNullOrWhiteSpace($scriptRoot)) {
     $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 }
 if ([string]::IsNullOrWhiteSpace($DriverPath)) {
-    $DriverPath = Join-Path -Path $scriptRoot -ChildPath 'test\OpenArkDrv64.sys'
+    $DriverPath = Join-Path -Path $scriptRoot -ChildPath 'test\current\bin\OpenArkDrv64.sys'
 }
 
 if (-not (Test-Path -LiteralPath $DriverPath -PathType Leaf)) {
@@ -21,6 +21,16 @@ if (-not (Test-Path -LiteralPath $DriverPath -PathType Leaf)) {
 }
 
 $driverPath = (Resolve-Path -LiteralPath $DriverPath).Path
+$serviceName = 'OpenArkDrv'
+$serviceDisplayName = 'HotKeyHub test hotkey driver'
+$existingService = Get-CimInstance Win32_SystemDriver -Filter "Name='OpenArkDrv'"
+if ($existingService -and $existingService.DisplayName -ne $serviceDisplayName) {
+    throw 'OpenArkDrv belongs to another installation. Its configuration was not changed.'
+}
+if ($existingService -and $existingService.State -ne 'Stopped') {
+    throw 'The HotKeyHub test driver is running. Stop it before preparing or signing a different driver.'
+}
+
 $certificateSubject = 'CN=HotKeyHub Local Test Driver'
 $myStore = 'Cert:\LocalMachine\My'
 $rootStore = 'Cert:\LocalMachine\Root'
@@ -68,18 +78,12 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Test driver signing failed.'
 }
 
-$serviceName = 'OpenArkDrv'
 $serviceBinPath = '"' + $driverPath + '"'
-& sc.exe query $serviceName *> $null
-$serviceExists = ($LASTEXITCODE -eq 0)
-
-if ($serviceExists) {
-    & sc.exe stop $serviceName *> $null
-    Start-Sleep -Milliseconds 300
+if ($existingService) {
     $configArguments = @('config', $serviceName, 'type=', 'kernel', 'start=', 'demand', 'error=', 'normal', 'binPath=', $serviceBinPath)
     & sc.exe @configArguments | Out-Host
 } else {
-    $createArguments = @('create', $serviceName, 'type=', 'kernel', 'start=', 'demand', 'error=', 'normal', 'binPath=', $serviceBinPath, 'DisplayName=', 'HotKeyHub test hotkey driver')
+    $createArguments = @('create', $serviceName, 'type=', 'kernel', 'start=', 'demand', 'error=', 'normal', 'binPath=', $serviceBinPath, 'DisplayName=', $serviceDisplayName)
     & sc.exe @createArguments | Out-Host
 }
 

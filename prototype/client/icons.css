@@ -1,0 +1,30 @@
+/* HotKeyHub 共用线性图标，所有尺寸由宿主选择。 */
+hk-icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--icon-size, 18px);
+  height: var(--icon-size, 18px);
+  vertical-align: middle;
+  pointer-events: none;
+}
+hk-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+hk-icon .wash { fill: var(--icon-accent, currentColor); fill-opacity: .09; }
+hk-icon .accent { stroke: var(--icon-accent, currentColor); }
+hk-icon .solid { stroke: none; fill: var(--icon-accent, currentColor); }
+hk-icon[name="loading"] { animation: hk-spin .9s linear infinite; }
+@keyframes hk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  hk-icon[name="loading"] { animation: none; }
+}
+@media (forced-colors: active) {
+  hk-icon { --icon-accent: currentColor; }
+}

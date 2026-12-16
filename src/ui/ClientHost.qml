@@ -41,4 +41,10 @@ Item {
             clientView.loadHtml(htmlSource, htmlBaseUrl)
         }
     }
+
+    function reloadPage() {
+        if (htmlSource.length > 0) {
+            clientView.loadHtml(htmlSource, htmlBaseUrl)
+        }
+    }
 }

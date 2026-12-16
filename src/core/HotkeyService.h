@@ -17,6 +17,7 @@ enum class HotkeyServiceStatus {
     InvalidDriverResponse,
     InvalidRequest,
     ConflictDetected,
+    UserModeProbe,
 };
 
 inline QString hotkeyServiceStatusCode(HotkeyServiceStatus status)
@@ -40,6 +41,8 @@ inline QString hotkeyServiceStatusCode(HotkeyServiceStatus status)
         return QStringLiteral("invalid-request");
     case HotkeyServiceStatus::ConflictDetected:
         return QStringLiteral("conflict-detected");
+    case HotkeyServiceStatus::UserModeProbe:
+        return QStringLiteral("user-mode-probe");
     }
 
     return QStringLiteral("unknown");

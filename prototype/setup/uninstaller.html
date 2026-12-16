@@ -4,8 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>卸载 热键管家</title>
+<link rel="stylesheet" href="../client/icons.css">
 <link rel="stylesheet" href="./theme.css">
 <link rel="stylesheet" href="./uninstaller.css">
+<script src="../client/icons.js" defer></script>
 <script src="../client/alpine.min.js" defer></script>
 <script src="./uninstaller.js"></script>
 </head>
@@ -18,7 +20,7 @@
       <b>热键管家</b><span>HotKeyHub</span><span class="version-pill">v0.1.0</span>
     </div>
     <div class="win-actions">
-      <button class="win-btn close" type="button" @click="requestClose()" aria-label="关闭">×</button>
+      <button class="win-btn close" type="button" @click="requestClose()" aria-label="关闭"><hk-icon name="close"></hk-icon></button>
     </div>
   </header>
 
@@ -32,7 +34,7 @@
         <template x-for="s in steps" :key="s.n">
           <li class="step-item"
               :class="{active:currentStep===s.n && !failed, done:currentStep>s.n, failed:failed && s.n===2}">
-            <span class="step-dot" x-text="currentStep>s.n?'✓':s.n"></span>
+            <span class="step-dot"><hk-icon name="check"></hk-icon><span x-text="s.n"></span></span>
             <span class="step-label" x-text="s.name"></span>
           </li>
         </template>
@@ -47,13 +49,13 @@
         <div class="page-head"><h1>卸载 热键管家</h1></div>
 
         <div class="panel state-card loading" x-show="loading">
-          <div class="spinner"></div>
+          <div class="loading-indicator"><hk-icon name="loading"></hk-icon></div>
           <div><h2>正在读取安装信息…</h2></div>
         </div>
 
         <div x-show="!loading && !!loadError">
           <div class="state-card error">
-            <div class="state-icon">!</div>
+            <div class="state-icon"><hk-icon name="alert"></hk-icon></div>
             <div>
               <h2>无法读取安装信息</h2>
               <p x-text="loadError"></p>
@@ -63,7 +65,7 @@
             <div></div>
             <div class="actions">
               <button class="btn" type="button" @click="requestClose()">退出</button>
-              <button class="btn btn-primary" type="button" @click="loadInfo()">重试</button>
+              <button class="btn btn-primary" type="button" @click="loadInfo()"><hk-icon name="retry"></hk-icon>重试</button>
             </div>
           </div>
         </div>
@@ -94,7 +96,7 @@
             <ul class="scope-list">
               <template x-for="item in requiredItems" :key="item.name">
                 <li class="scope-item">
-                  <span class="scope-check">×</span>
+                  <span class="scope-check"><hk-icon name="close"></hk-icon></span>
                   <span x-text="item.name"></span>
                   <span class="scope-detail" x-text="item.detail"></span>
                 </li>
@@ -105,12 +107,12 @@
             <div class="data-options">
               <label class="check-row">
                 <input type="checkbox" x-model="removeUserData">
-                <span class="box" :class="{on:removeUserData}" x-text="removeUserData?'✓':''"></span>
+                <span class="box" :class="{on:removeUserData}"><hk-icon name="check"></hk-icon></span>
                 <span>同时删除用户配置与热键记录</span>
               </label>
               <label class="check-row">
                 <input type="checkbox" x-model="removeLogs">
-                <span class="box" :class="{on:removeLogs}" x-text="removeLogs?'✓':''"></span>
+                <span class="box" :class="{on:removeLogs}"><hk-icon name="check"></hk-icon></span>
                 <span>同时删除日志与缓存</span>
               </label>
             </div>
@@ -120,7 +122,7 @@
           </div>
 
           <div class="risk-note">
-            <div class="risk-icon">!</div>
+            <div class="risk-icon"><hk-icon name="alert"></hk-icon></div>
             <div>
               <b>卸载将永久删除上方数据，热键扫描、冲突检测与热键管理将不可用。</b>
             </div>
@@ -130,7 +132,7 @@
             <div></div>
             <div class="actions">
               <button class="btn" type="button" @click="requestClose()">取消</button>
-              <button class="btn btn-danger-solid" type="button" @click="openConfirm()">开始卸载 →</button>
+              <button class="btn btn-danger-solid" type="button" @click="openConfirm()">开始卸载<hk-icon name="arrow-right"></hk-icon></button>
             </div>
           </div>
         </div>
@@ -157,7 +159,7 @@
               <template x-for="(task,i) in tasks" :key="task.name">
                 <div class="task-row">
                   <span class="task-state"
-                        :class="{done:i<currentTask || progress>=100, active:i===currentTask && progress<100}"></span>
+                        :class="{done:i<currentTask || progress>=100, active:i===currentTask && progress<100}"><hk-icon name="check"></hk-icon></span>
                   <span x-text="task.name"></span>
                   <span class="task-time"
                         x-text="task.time || (i===currentTask && progress<100 ? '进行中' : '')"></span>
@@ -181,7 +183,7 @@
             <div class="page-head"><h1>卸载未完成</h1></div>
 
             <div class="state-card error">
-              <div class="state-icon">!</div>
+              <div class="state-icon"><hk-icon name="alert"></hk-icon></div>
               <div>
                 <h2>卸载过程被中断</h2>
                 <p x-text="error && error.message"></p>
@@ -199,7 +201,7 @@
               <div></div>
               <div class="actions">
                 <button class="btn" type="button" @click="requestClose()">关闭</button>
-                <button class="btn btn-primary" type="button" @click="retryUninstall()">重试卸载</button>
+                <button class="btn btn-primary" type="button" @click="retryUninstall()"><hk-icon name="retry"></hk-icon>重试卸载</button>
               </div>
             </div>
           </div>
@@ -209,30 +211,30 @@
       <!-- 3. 完成 -->
       <div class="wizard-page" x-show="step===3">
         <div class="complete-head">
-          <div class="complete-check">✓</div>
+          <div class="complete-check"><hk-icon name="check"></hk-icon></div>
           <div><h1>卸载完成</h1></div>
         </div>
 
         <div class="panel result-grid">
           <div class="result-row">
-            <span class="row-icon">◆</span><span class="row-label">卸载状态</span>
+            <span class="row-icon"><hk-icon name="success"></hk-icon></span><span class="row-label">卸载状态</span>
             <span class="row-value">已完成</span><span class="result-ok">成功</span>
           </div>
           <div class="result-row">
-            <span class="row-icon">◈</span><span class="row-label">释放空间</span>
+            <span class="row-icon"><hk-icon name="drive"></hk-icon></span><span class="row-label">释放空间</span>
             <span class="row-value" x-text="freedMb+' MB'"></span><span class="result-ok">已释放</span>
           </div>
           <div class="result-row">
-            <span class="row-icon">⚙</span><span class="row-label">热键驱动</span>
+            <span class="row-icon"><hk-icon name="chip"></hk-icon></span><span class="row-label">热键驱动</span>
             <span class="row-value">已移除</span><span class="result-ok">完成</span>
           </div>
           <div class="result-row" x-show="!removeUserData">
-            <span class="row-icon">▤</span><span class="row-label">保留用户配置</span>
+            <span class="row-icon"><hk-icon name="folder"></hk-icon></span><span class="row-label">保留用户配置</span>
             <span class="row-value" x-text="info && info.configPath"></span>
             <span class="result-muted" x-text="retainedMb+' MB 未释放'"></span>
           </div>
           <div class="result-row">
-            <span class="row-icon">◷</span><span class="row-label">完成时间</span>
+            <span class="row-icon"><hk-icon name="clock"></hk-icon></span><span class="row-label">完成时间</span>
             <span class="row-value" x-text="completedAt || '刚刚'"></span><span class="result-ok">已结束</span>
           </div>
         </div>
@@ -250,7 +252,7 @@
       <div class="wizard-page" x-show="closed">
         <div class="closed-view">
           <div class="state-icon" :style="closedReason==='done'?'background:#11A38C':'background:#8A9EA6'">
-            <span x-text="closedReason==='done'?'✓':'×'"></span>
+            <hk-icon :name="closedReason==='done'?'check':'close'"></hk-icon>
           </div>
           <h1 x-text="closedReason==='done'?'卸载已完成':'卸载向导已退出'"></h1>
           <p x-text="closedReason==='done'?'你可以关闭此窗口。':'未卸载任何内容。'"></p>
@@ -275,7 +277,7 @@
       </div>
       <label class="check-row">
         <input type="checkbox" x-model="confirmed">
-        <span class="box" :class="{on:confirmed}" x-text="confirmed?'✓':''"></span>
+        <span class="box" :class="{on:confirmed}"><hk-icon name="check"></hk-icon></span>
         <span>我已了解上述内容</span>
       </label>
       <div class="modal-actions">

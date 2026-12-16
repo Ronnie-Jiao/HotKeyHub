@@ -45,6 +45,16 @@ a:hover{text-decoration:underline}
 .win-actions{margin-left:auto;display:flex;gap:4px}
 .win-btn{width:42px;height:32px;border:0;background:transparent;border-radius:8px;color:#49626D;font-size:18px}
 .win-btn:hover{background:#F0F5F6}
+.win-btn{display:grid;place-items:center}
+.install-scope hk-icon,.directory-action hk-icon,.row-icon hk-icon{--icon-size:21px;--icon-accent:var(--brand)}
+.step-dot{--icon-size:20px}
+.step-item:not(.done) .step-dot hk-icon,.step-item.done .step-dot span,
+.box:not(.on) hk-icon,.task-state:not(.done) hk-icon,li:not(.done) .task-marker hk-icon{display:none}
+.task-marker,.task-state,.box{--icon-size:15px}
+.scope-check{--icon-size:14px}
+.risk-icon{--icon-size:17px}
+.state-icon{--icon-size:32px}
+.complete-check{--icon-size:44px}
 .win-btn.close:hover{background:#FDEBEC;color:#A62E2E}
 
 .wizard-shell{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:0}
@@ -153,7 +163,7 @@ a:hover{text-decoration:underline}
 .state-card h2{margin:0 0 6px;font-size:21px;color:#10294A}
 .state-card p{margin:0;color:#5E7787;font-size:14px;line-height:1.65}
 .state-card.loading{grid-template-columns:64px 1fr;border-color:#CFE4E6;background:#FBFEFE}
-.spinner{width:38px;height:38px;border-radius:50%;border:4px solid #DCEBEC;border-top-color:var(--brand);animation:spin .8s linear infinite}
+.loading-indicator{--icon-size:38px;color:var(--brand)}
 @keyframes spin{to{transform:rotate(360deg)}}
 .fail-code{display:inline-block;margin-top:10px;padding:4px 8px;border-radius:6px;background:#FFF0F0;color:#A83838;font-family:"Cascadia Mono","Consolas",monospace;font-size:12px}
 .detail-panel{padding:6px 22px;margin-top:14px}
@@ -175,6 +185,7 @@ a:hover{text-decoration:underline}
 .task-state.done{background:#12B493}
 .task-state.active{background:#fff;border:3px solid var(--brand);border-right-color:transparent;animation:spin .8s linear infinite}
 .task-state.failed{background:var(--danger)}
+@media(prefers-reduced-motion:reduce){.task-state.active{animation:none}}
 .task-time{font-size:11px;color:#8AA0AA;font-family:"Cascadia Mono","Consolas",monospace}
 .note-box{margin-top:14px;padding:13px 18px;border-radius:10px;border:1px solid #D8E5ED;background:#F8FBFD;color:#5D788A;font-size:13px;line-height:1.6}
 .note-box b{color:#1F405B}

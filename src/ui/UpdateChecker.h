@@ -25,9 +25,9 @@ public:
     Q_INVOKABLE QString currentVersion() const;
     QStringList dismissedVersions() const;
 
-    // Published manifest URLs, tried in order. The HTTPS host becomes valid once
-    // hotkeyhub.cekoro.cn resolves; the plain-HTTP address keeps the channel
-    // working before the DNS record exists.
+    // Published manifest URLs, tried in order. hotkeyhub.lumaforge.cn is the
+    // public entry point; the plain-HTTP host and the server IP keep the
+    // channel working before the TLS certificate covers the subdomain.
     static QStringList defaultSources();
 
 signals:
@@ -46,6 +46,7 @@ private:
     int sourceIndex_ = 0;
     bool inFlight_ = false;
     QNetworkAccessManager* network_ = nullptr;
+    QNetworkAccessManager* directNetwork_ = nullptr;
 };
 
 } // namespace HotKeyHub

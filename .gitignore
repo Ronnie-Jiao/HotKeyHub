@@ -3,7 +3,9 @@
 .idea/
 build/
 build-msvc/
+build-msvc-package/
 out/
+docs/copyright/
 CMakeUserPresets.json
 *.user
 *.suo
@@ -12,6 +14,8 @@ CMakeUserPresets.json
 *.obj
 *.pdb
 *.ilk
+installer/host/obj/
+installer/host/out/
 *.exe
 *.dll
 *.sys

@@ -1,18 +1,228 @@
-.option-stack{display:grid;gap:14px}
-.option-card{padding:20px 22px}
-.field-grid{display:grid;grid-template-columns:118px 1fr;gap:10px 14px;align-items:center}
-.field-grid label{font-size:13px;color:var(--muted)}
-.option-list{display:grid;gap:2px;margin-top:6px}
-.option-list .check-row{min-height:44px;border-bottom:1px solid #EEF3F4;width:100%}
-.option-list .check-row:last-child{border-bottom:0}
-.option-list .check-text{font-size:14px;color:#2C4F63}
-.option-list .check-row .box{margin-right:2px}
-.simulate-badge{display:inline-flex;align-items:center;gap:6px;margin-top:14px;padding:6px 10px;border-radius:999px;background:var(--warning-soft);color:#8A651A;font-size:12px;font-weight:700}
+.installer-preview {
+  color-scheme: light;
+  padding: 24px;
+  background: linear-gradient(145deg, #e2edf1, #f5f9fa);
+}
 
-.summary-line{display:flex;flex-wrap:wrap;gap:10px 20px;margin-top:14px;padding:12px 16px;border-radius:10px;background:var(--surface-2);color:#55707F;font-size:12px}
-.summary-line b{color:#29485A}
+.installer-window {
+  --install-ink: #142d34;
+  --install-muted: #506871;
+  --install-teal: #07685f;
+  --install-border: #c4d9df;
+  --install-primary: linear-gradient(110deg, #007f73, #06494e);
+  --install-inset: clamp(24px, 5vw, 68px);
+  width: min(1100px, 100%);
+  height: clamp(480px, calc(100dvh - 48px), 690px);
+  min-height: 0;
+  grid-template-rows: 52px minmax(0, 1fr);
+  border-color: #aec8ce;
+  color: var(--install-ink);
+  isolation: isolate;
+}
 
-@media(max-width:760px){
-  .field-grid{grid-template-columns:1fr}
-  .option-card{padding:16px}
+.installer-window .win-titlebar {
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px 0 20px;
+  background: linear-gradient(100deg, #f1f8fc, #e1f2f5);
+  border-color: #d4e5e8;
+}
+
+.install-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.install-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.install-title img { object-fit: contain; flex: 0 0 auto; }
+.win-btn:disabled { opacity: .45; cursor: default; }
+.installer-window :focus-visible { outline: 2px solid #087c70; outline-offset: 3px; }
+
+.install-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 85% 30%, #d4f6f3, transparent 53%),
+              linear-gradient(145deg, #fcfdfd, #edf8fb);
+}
+
+.install-stage::before, .install-stage::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.install-stage::before {
+  inset: 0 0 auto auto;
+  width: min(51%, 570px);
+  aspect-ratio: 5 / 2;
+  background: url("./art/corner-wave.svg") no-repeat right center / contain;
+  transform: scaleY(-1);
+  opacity: .84;
+}
+
+.install-stage::after {
+  inset: auto auto 0 0;
+  width: min(46%, 460px);
+  aspect-ratio: 4 / 1;
+  background: url("./art/bottom-wave.svg") no-repeat left bottom / contain;
+  opacity: .44;
+}
+
+.install-page, .install-form {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+}
+
+.install-form { grid-row: 1 / -1; }
+
+.install-content {
+  min-width: 0;
+  overflow: auto;
+  padding: clamp(25px, 5vh, 54px) var(--install-inset) 24px;
+}
+
+.install-content h1 {
+  margin: 0;
+  font-size: clamp(31px, 4.5vw, 48px);
+  line-height: 1.14;
+  letter-spacing: -.035em;
+  font-weight: 760;
+}
+
+.install-content h1:focus { outline: 0; }
+
+.install-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  align-items: center;
+  margin: 0 clamp(16px, 3vw, 38px);
+  min-width: 0;
+  padding: clamp(14px, 2.8vh, 26px) 0;
+  border-top: 1px solid #cbdfe5;
+}
+
+.install-actions .action-start { margin-right: auto; }
+.installer-window .btn { min-height: 44px; border-color: #a8c3cb; }
+.install-actions .btn { min-width: 100px; }
+.installer-window .btn-primary {
+  background: var(--install-primary);
+  border-color: transparent;
+  box-shadow: 0 5px 15px #05645b24;
+  color: white;
+}
+.install-actions .btn-primary { min-width: 150px; }
+.installer-window .btn-primary:not(:disabled):hover { filter: brightness(1.09); }
+
+.welcome-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+  gap: clamp(8px, 3vw, 38px);
+  align-items: center;
+}
+
+.welcome-copy { min-width: 0; }
+.welcome-brand { display: flex; align-items: center; gap: clamp(8px, 1.3vw, 15px); margin-bottom: clamp(22px, 5vh, 48px); flex-wrap: wrap; }
+.welcome-brand img { width: clamp(58px, 7vw, 82px); height: auto; }
+.welcome-wordmark strong, .welcome-wordmark span { display: block; color: #083d42; font-weight: 780; line-height: 1.06; }
+.welcome-wordmark strong { font-size: clamp(24px, 3.8vw, 40px); }
+.welcome-wordmark span { font-size: clamp(18px, 2.6vw, 26px); margin-top: 4px; }
+.install-version { color: var(--install-teal); background: #c9f3e8; border-radius: 999px; padding: 4px 11px; font-weight: 700; }
+.install-scope { display: inline-flex; align-items: center; gap: 9px; margin-top: 22px; padding: 8px 13px; border-radius: 10px; background: #e5f3f5; font-size: 14px; color: #36555d; }
+.install-art { width: 100%; height: auto; display: block; object-fit: contain; }
+.welcome-art { max-width: 460px; max-height: 100%; justify-self: center; filter: drop-shadow(0 14px 25px #137a6e25); }
+
+.settings-content h1, .progress-content h1, .failure-content h1 { margin-bottom: clamp(19px, 4vh, 38px); }
+.settings-content h1 { margin-bottom: clamp(27px, 7vh, 56px); }
+.settings-layout { display: grid; grid-template-columns: minmax(82px, 150px) minmax(0, 1fr); gap: clamp(18px, 4vw, 50px); align-items: center; }
+.settings-art { width: min(100%, 138px); justify-self: start; }
+.settings-fields { min-width: 0; }
+.field-label { display: block; font-weight: 730; margin-bottom: 9px; font-size: 18px; }
+.installer-window .input { min-height: 44px; font-size: 14px; color: var(--install-ink); }
+.path-options { display: flex; gap: 8px 16px; align-items: flex-start; justify-content: space-between; margin-top: 5px; flex-wrap: wrap; }
+.path-options .inline-error { margin: 7px 0 0; min-height: 0; }
+.path-options .text-action { margin-left: auto; }
+.text-action { color: var(--install-teal); background: none; border: 0; padding: 6px 0; font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.text-action:hover:not(:disabled) { color: #034a44; }
+.text-action:disabled { color: var(--install-muted); text-decoration: none; cursor: default; }
+.install-checkbox { display: flex; align-items: center; gap: 11px; font-weight: 650; font-size: 16px; min-height: 40px; width: fit-content; cursor: pointer; }
+.install-checkbox input { width: 20px; height: 20px; margin: 0; flex: 0 0 auto; accent-color: #087b70; }
+.settings-fields .install-checkbox { margin-top: 17px; }
+
+.progress-layout { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1fr); gap: clamp(16px, 4.5vw, 58px); align-items: center; }
+.package-art { max-width: 320px; max-height: min(41vh, 310px); justify-self: center; }
+.progress-info { min-width: 0; }
+.installer-window .progress-top { color: var(--install-ink); font-size: clamp(17px, 2.1vw, 23px); font-weight: 700; }
+.installer-window .progress-top b { font-size: inherit; color: var(--install-teal); font-variant-numeric: tabular-nums; }
+.installer-window .progress-track { height: 12px; background: #d7e7ed; }
+.installer-window .progress-fill { background: linear-gradient(90deg, #00ad94, #067668); transition: width .24s ease-out; }
+.install-tasks { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 11px; }
+.install-tasks li { display: grid; grid-template-columns: 21px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; color: var(--install-muted); }
+.install-tasks li.active { color: var(--install-ink); font-weight: 700; }
+.task-marker { width: 20px; height: 20px; display: grid; place-items: center; border: 2px solid #9ebac0; border-radius: 50%; font-size: 12px; line-height: 1; }
+.active .task-marker { border-color: #008674; border-right-color: #c2ebe3; }
+.done .task-marker { border: 0; color: #fff; background: #087b70; }
+.task-label { font-size: 12px; color: var(--install-muted); }
+
+.complete-content { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: clamp(18px, 4vh, 38px); }
+.success-art { width: clamp(92px, 15vw, 176px); max-height: 23vh; }
+.complete-content h1 { margin-top: 7px; }
+.complete-version { margin-top: 8px; color: var(--install-muted); font-size: 15px; }
+.complete-settings { display: grid; justify-items: start; gap: 6px; width: min(100%, 470px); margin-top: clamp(15px, 3vh, 34px); }
+.directory-action { display: inline-flex; align-items: center; gap: 10px; }
+.install-directory { padding: 9px 11px; border: 1px solid var(--install-border); border-radius: 7px; background: #fff9; color: var(--install-ink); font-size: 13px; text-align: left; overflow-wrap: anywhere; }
+
+.failure-content .state-card { max-width: 680px; }
+.result-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 14px; font-size: 14px; }
+.result-details dt { color: var(--install-muted); }
+.result-details dd { margin: 0; overflow-wrap: anywhere; }
+
+.install-dialog { padding: 22px; border: 1px solid var(--install-border); color: var(--install-ink); }
+.install-dialog::backdrop { background: #132e4260; }
+.install-dialog h2 { margin: 0 0 10px; font-size: 22px; }
+.install-dialog .modal-actions { flex-wrap: wrap; }
+.install-dialog .path-choice { overflow-wrap: anywhere; }
+
+@media (max-width: 730px) {
+  .installer-preview { padding: 0; }
+  .installer-window { width: 100%; height: 100dvh; border-radius: 0; }
+  .install-content h1 { font-size: clamp(29px, 7vw, 42px); }
+  .welcome-content { grid-template-columns: minmax(0, 1fr) minmax(95px, .75fr); gap: 8px; }
+  .settings-layout { grid-template-columns: minmax(58px, 92px) minmax(0, 1fr); }
+  .progress-layout { grid-template-columns: minmax(102px, .56fr) minmax(0, 1fr); }
+  .install-actions .btn { min-width: 0; padding-inline: 12px; }
+  .install-actions .btn-primary { min-width: 90px; }
+}
+
+@media (max-width: 620px) {
+  .settings-content h1 { margin-bottom: 17px; }
+  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .settings-art { width: 65px; }
+}
+
+@media (max-width: 460px) {
+  .installer-window { --install-inset: 16px; }
+  .install-stage::before { width: 44%; opacity: .48; }
+  .welcome-content, .settings-layout, .progress-layout { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+  .welcome-content { justify-content: center; }
+  .welcome-art, .package-art { width: min(62%, 230px); max-height: 24dvh; align-self: center; }
+  .install-scope { margin-top: 14px; }
+  .install-actions { gap: 8px; }
+  .path-row { flex-wrap: nowrap; gap: 6px; }
+  .path-row .btn { padding-inline: 10px; }
+  .settings-fields .path-row { display: grid; justify-items: start; }
+  .settings-fields .input { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .installer-window *, .installer-window *::before, .installer-window *::after { animation: none; transition: none; }
 }

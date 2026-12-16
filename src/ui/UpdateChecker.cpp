@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
+#include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
@@ -43,9 +44,11 @@ UpdateChecker::UpdateChecker(QString currentVersion, QObject* parent)
     : QObject(parent),
       currentVersion_(std::move(currentVersion)),
       sources_(defaultSources()),
-      network_(new QNetworkAccessManager(this))
+      network_(new QNetworkAccessManager(this)),
+      directNetwork_(new QNetworkAccessManager(this))
 {
     setObjectName(QStringLiteral("updateChecker"));
+    directNetwork_->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
     QSettings settings;
     dismissedVersions_ = settings.value(QStringLiteral("updates/dismissedVersions")).toStringList();
 
@@ -58,7 +61,8 @@ UpdateChecker::UpdateChecker(QString currentVersion, QObject* parent)
 QStringList UpdateChecker::defaultSources()
 {
     return {
-        QStringLiteral("https://hotkeyhub.cekoro.cn/hotkeyhub"),
+        QStringLiteral("https://hotkeyhub.lumaforge.cn/hotkeyhub"),
+        QStringLiteral("http://hotkeyhub.lumaforge.cn/hotkeyhub"),
         QStringLiteral("http://106.55.34.191/hotkeyhub"),
     };
 }
@@ -118,9 +122,14 @@ void UpdateChecker::requestManifest()
     request.setHeader(
         QNetworkRequest::UserAgentHeader,
         QStringLiteral("HotKeyHub/%1 (Windows)").arg(currentVersion_));
+    request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     request.setRawHeader("Cache-Control", "no-cache");
 
-    QNetworkReply* reply = network_->get(request);
+    // The final source is a literal IP URL. Use a direct connection for it so a
+    // broken or captive local proxy cannot turn the last fallback into HTTP 405.
+    QNetworkAccessManager* manager =
+        (sourceIndex_ == sources_.size() - 1) ? directNetwork_ : network_;
+    QNetworkReply* reply = manager->get(request);
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         handleReply(reply);
     });
@@ -131,9 +140,13 @@ void UpdateChecker::handleReply(QNetworkReply* reply)
     const QUrl manifestUrl = reply->url();
     const bool failed = reply->error() != QNetworkReply::NoError;
     const QByteArray payload = failed ? QByteArray() : reply->readAll();
+    const QString networkError = reply->errorString();
     reply->deleteLater();
 
-    if (failed) {
+    if (failed || payload.trimmed().isEmpty()) {
+        qWarning().noquote() << "[update] source failed:"
+                             << manifestUrl.toString()
+                             << (failed ? networkError : QStringLiteral("empty response"));
         ++sourceIndex_;
         requestManifest();
         return;
@@ -141,10 +154,14 @@ void UpdateChecker::handleReply(QNetworkReply* reply)
 
     const QJsonDocument document = QJsonDocument::fromJson(payload);
     if (!document.isObject()) {
-        inFlight_ = false;
-        publish(
-            QStringLiteral("error"),
-            {{QStringLiteral("error"), QStringLiteral("更新信息无法解析")}});
+        // A captive portal, an HTML error page or a truncated response must not
+        // stop the fallback chain. Try the next source instead of showing a
+        // dead-end error on the About page.
+        qWarning().noquote() << "[update] source returned non-JSON:"
+                             << manifestUrl.toString()
+                             << payload.size() << "bytes";
+        ++sourceIndex_;
+        requestManifest();
         return;
     }
 
@@ -157,18 +174,19 @@ void UpdateChecker::handleReply(QNetworkReply* reply)
     }
 
     if (latestVersion.isEmpty() || downloadUrl.isEmpty()) {
-        inFlight_ = false;
-        publish(
-            QStringLiteral("error"),
-            {{QStringLiteral("error"), QStringLiteral("更新信息不完整")}});
+        qWarning().noquote() << "[update] source returned incomplete manifest:"
+                             << manifestUrl.toString();
+        ++sourceIndex_;
+        requestManifest();
         return;
     }
 
     inFlight_ = false;
+    qInfo().noquote() << "[update] manifest ok:" << manifestUrl.toString()
+                      << "version=" << latestVersion;
 
     QVariantMap extra;
-    extra.insert(QStringLiteral("latestVersion"), latestVersion);
-    extra.insert(
+    extra.insert(QStringLiteral("latestVersion"), latestVersion);    extra.insert(
         QStringLiteral("downloadUrl"),
         manifestUrl.resolved(QUrl(downloadUrl)).toString());
     extra.insert(QStringLiteral("notes"), manifestNotes(root.value(QStringLiteral("notes"))));

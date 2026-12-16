@@ -7,7 +7,7 @@
       1. Build the Release client (cmake --build build-msvc --config Release).
       2. Stage build-msvc\Release into build-msvc\payload, dropping debug
          tooling, symbols and preview screenshots.
-      3. Compile the Inno Setup installer (build-msvc\setup\HotKeyHub-<ver>-setup.exe).
+      3. Compile the native WebView2 installer (build-msvc\setup\HotKeyHub-<ver>-setup.exe).
       4. Write latest.json with size and SHA-256 of the installer.
       5. Upload both files to the update server and verify the public endpoints.
 
@@ -15,7 +15,7 @@
     .\release.ps1 -Version 0.2.0 -Notes "新增：热键占用项快速定位","修复：窄窗口列宽"
 
 .EXAMPLE
-    .\release.ps1 -Version 0.1.0 -SkipBuild -SkipPublish
+    .\release.ps1 -Version 0.1.1 -SkipBuild -SkipPublish
 #>
 [CmdletBinding()]
 param(
@@ -24,31 +24,24 @@ param(
     [switch]$SkipBuild,
     [switch]$SkipPublish,
     [string]$SshHost = 'tc-new',
-    [string]$PublicBaseUrl = 'http://106.55.34.191/hotkeyhub'
+    [string]$PublicBaseUrl = 'https://hotkeyhub.lumaforge.cn/hotkeyhub'
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# The current installer only contains the user-mode client. It cannot install
+# the production hotkey driver and leaves a clean Windows installation unable
+# to enumerate hotkeys. Remove this gate only after the signed production driver
+# is integrated and the release acceptance criteria in the wiki are satisfied.
+throw 'HotKeyHub release is blocked: the signed production hotkey driver and installer integration are not ready. See docs/wiki/正式驱动与分发.md.'
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $releaseDir = Join-Path $repoRoot 'build-msvc\Release'
 $payloadDir = Join-Path $repoRoot 'build-msvc\payload'
 $setupDir = Join-Path $repoRoot 'build-msvc\setup'
-$issFile = Join-Path $PSScriptRoot 'HotKeyHub.iss'
 $installerName = "HotKeyHub-$Version-setup.exe"
 $installerPath = Join-Path $setupDir $installerName
-
-function Find-Iscc {
-    $candidates = @(
-        (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),
-        'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
-        'C:\Program Files\Inno Setup 6\ISCC.exe'
-    )
-    foreach ($candidate in $candidates) {
-        if (Test-Path $candidate) { return $candidate }
-    }
-    throw 'ISCC.exe not found. Install Inno Setup 6 first.'
-}
 
 if (-not $SkipBuild) {
     Write-Host "==> Building Release client"
@@ -66,8 +59,8 @@ Write-Host "==> Staging payload"
 if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
 
 Write-Host "==> Compiling installer"
-& (Find-Iscc) "/DMyAppVersion=$Version" $issFile | Out-Host
-if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+& (Join-Path $PSScriptRoot 'build-native-setup.ps1') -Version $Version | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "native installer build failed with exit code $LASTEXITCODE" }
 if (-not (Test-Path $installerPath)) { throw "Installer not produced: $installerPath" }
 
 $installer = Get-Item $installerPath

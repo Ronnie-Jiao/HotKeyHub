@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(HotKeyHub
-    VERSION 0.1.0
+    VERSION 0.1.1
     DESCRIPTION "Lightweight Windows hotkey inspector and manager"
     LANGUAGES CXX
 )
@@ -47,7 +47,15 @@ target_link_libraries(HotKeyHub PRIVATE
 )
 
 if(WIN32)
-    target_sources(HotKeyHub PRIVATE src/app_icon.rc)
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/app_version.rc.in"
+        "${CMAKE_CURRENT_BINARY_DIR}/app_version.rc"
+        @ONLY
+    )
+    target_sources(HotKeyHub PRIVATE
+        src/app_icon.rc
+        "${CMAKE_CURRENT_BINARY_DIR}/app_version.rc"
+    )
 endif()
 
 add_custom_command(TARGET HotKeyHub POST_BUILD
@@ -60,6 +68,6 @@ add_custom_command(TARGET HotKeyHub POST_BUILD
 )
 
 if(WIN32)
-    target_link_libraries(HotKeyHub PRIVATE user32 shell32)
+    target_link_libraries(HotKeyHub PRIVATE user32 shell32 dwmapi)
     target_compile_definitions(HotKeyHub PRIVATE UNICODE _UNICODE NOMINMAX)
 endif()

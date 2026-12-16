@@ -1,130 +1,476 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>热键管家 · HotKeyHub 交互原型</title>
-<link rel="icon" href="./logo.png"><link rel="stylesheet" href="./theme.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>热键管家</title>
+<link rel="icon" href="./logo.png">
+<link rel="stylesheet" href="./icons.css">
+<link rel="stylesheet" href="./theme.css">
+<script>(function(){try{var q=new URLSearchParams(location.search).get('theme');var mode=localStorage.getItem('hotkeyhub-theme-mode');if(mode!=='light'&&mode!=='dark'&&mode!=='system'){var legacy=localStorage.getItem('hotkeyhub-theme');mode=(legacy==='dark'||legacy==='light')?legacy:'system';}var t=(q==='dark'||q==='light')?q:(mode==='system'?((window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'):mode);if(q==='dark'||q==='light')window.__forcedTheme=q;window.__themeMode=mode;document.documentElement.setAttribute('data-theme',t);}catch(e){window.__themeMode='system';document.documentElement.setAttribute('data-theme','light');}})();</script>
 <script>if(new URLSearchParams(location.search).has('native'))document.documentElement.classList.add('native-client');</script>
+<script src="./icons.js" defer></script>
 <script src="./alpine.min.js" defer></script>
 <script src="./app.js"></script>
 </head>
 <body>
 <div class="app-window" x-data="hotkeyHub()" x-cloak>
-  <header class="titlebar">
-    <div class="brand-lockup"><img src="./logo.png" alt=""><span class="brand-name">热键管家</span></div>
-    <div class="window-actions"><button class="window-action">−</button><button class="window-action">□</button><button class="window-action close">×</button></div>
+  <header class="titlebar" @mousedown="beginWindowDrag($event)">
+    <div class="window-actions">
+      <button class="window-action theme-option" type="button" @click.stop="cycleThemeMode()" :title="themeButtonTitle" :aria-label="themeButtonTitle"><hk-icon :name="themeIcon"></hk-icon></button>
+      <span class="window-divider" aria-hidden="true"></span>
+      <button class="window-action" type="button" :aria-label="t('最小化')" @click.stop="windowAction('minimize')"><hk-icon name="minimize"></hk-icon></button>
+      <button class="window-action" type="button" :aria-label="t('最大化')" @click.stop="windowAction('maximize')"><hk-icon name="maximize"></hk-icon></button>
+      <button class="window-action close" type="button" :aria-label="t('关闭')" @click.stop="windowAction('close')"><hk-icon name="close"></hk-icon></button>
+    </div>
   </header>
   <div class="shell">
     <aside class="sidebar">
-      <button class="nav-item" :class="{active:page==='list'||page==='detail'}" @click="nav('list')"><span class="nav-icon">⌨</span>热键列表</button>
-      <button class="nav-item" :class="{active:page==='conflict'}" @click="nav('conflict')"><span class="nav-icon">◎</span>冲突检测</button>
-      <div class="nav-section">系统</div>
-      <button class="nav-item" :class="{active:page==='history'}" @click="nav('history')"><span class="nav-icon">◔</span>操作历史</button>
-      <button class="nav-item" :class="{active:page==='settings'}" @click="nav('settings')"><span class="nav-icon">⚙</span>系统设置</button>
-      <button class="nav-item" :class="{active:page==='about'}" @click="nav('about')"><span class="nav-icon">ⓘ</span>关于软件</button>
-      <div class="sidebar-bottom"><div class="side-version">HotKeyHub 0.1.0</div></div>
+      <div class="sidebar-brand" @mousedown="beginWindowDrag($event)">
+        <img src="./logo.png" alt="">
+        <div class="sidebar-brand-copy"><span class="sidebar-brand-name" x-text="t('热键管家')"></span><span class="sidebar-brand-product" x-text="t('HotKeyHub')"></span></div>
+      </div>
+      <div class="nav-section" x-text="t('管理')"></div>
+      <button class="nav-item" :class="{active:page==='list'||page==='detail'}" @click="nav('list')"><hk-icon name="keyboard"></hk-icon><span x-text="t('热键列表')"></span></button>
+      <button class="nav-item" :class="{active:page==='conflict'}" @click="nav('conflict')"><hk-icon name="scan"></hk-icon><span x-text="t('冲突检测')"></span></button>
+      <div class="nav-section" x-text="t('系统')"></div>
+      <button class="nav-item" :class="{active:page==='history'}" @click="nav('history')"><hk-icon name="history"></hk-icon><span x-text="t('操作历史')"></span></button>
+      <button class="nav-item" :class="{active:page==='settings'}" @click="nav('settings')"><hk-icon name="gear"></hk-icon><span x-text="t('设置')"></span></button>
+      <button class="nav-item" :class="{active:page==='about'}" @click="nav('about')"><hk-icon name="info"></hk-icon><span x-text="t('关于')"></span></button>
     </aside>
     <main class="main">
 
       <section class="page" x-show="page==='list'">
-        <div class="page-head"><div><h1>系统热键</h1></div><div class="actions"><button class="btn" @click="refresh()">↻ 刷新</button><button class="btn" @click="nav('conflict')">⌘ 冲突检测</button></div></div>
-        <div class="search-row"><label class="searchbox">⌕ <input x-model="search" placeholder="搜索热键、应用、路径…"></label></div>
-        <div class="notice warn" x-show="nativeError" x-text="nativeError"></div>
+        <div class="page-head"><div><h1 x-text="t('系统热键')"></h1></div><div class="actions"><button class="btn" @click="refresh()"><hk-icon name="refresh"></hk-icon><span x-text="t('刷新')"></span></button></div></div>
+        <div class="list-search-controls" @click.outside="shortcutKeyboardOpen=false">
+          <div class="search-row"><div class="searchbox" @click="$el.querySelector('input')?.focus()"><hk-icon name="search"></hk-icon><input id="hotkey-search" :aria-label="t('搜索热键、应用、路径')" x-model="search" @input="onSearchInput()" :placeholder="t('搜索热键、应用、路径…')"><span class="search-hint">Ctrl + F</span><button class="conflict-key-action search-keyboard-btn" type="button" :title="t('屏幕键盘')" :aria-label="t('打开屏幕键盘')" :aria-expanded="(shortcutKeyboardOpen&&shortcutKeyboardTarget==='search').toString()" aria-controls="search-shortcut-keyboard" @click.stop="toggleShortcutKeyboard('search')"><hk-icon name="keyboard"></hk-icon></button></div></div>
+          <div id="search-shortcut-keyboard" class="shortcut-keyboard search-shortcut-keyboard" x-show="shortcutKeyboardOpen&&shortcutKeyboardTarget==='search'" x-cloak role="group" :aria-label="t('屏幕键盘')" @mousedown.prevent>
+            <div class="shortcut-keyboard-head"><strong x-text="t('键盘')"></strong><button class="btn btn-sm" type="button" @click="clearShortcutInput()"><hk-icon name="erase"></hk-icon><span x-text="t('清空')"></span></button></div>
+            <div class="shortcut-keyboard-layout">
+              <div class="shortcut-keyboard-main">
+                <template x-for="(row,rowIndex) in shortcutKeyboardMainRows" :key="'list-main-row-'+rowIndex">
+                  <div class="shortcut-keyboard-row">
+                    <template x-for="(key,keyIndex) in row" :key="'list-main-key-'+rowIndex+'-'+keyIndex">
+                      <button class="shortcut-keyboard-key" type="button" :style="{'flex-grow':key.grow||1}" :class="{'is-selected':isShortcutKeySelected(key.value),'is-modifier':key.modifier}" :aria-pressed="isShortcutKeySelected(key.value).toString()" @click="pressShortcutKey(key.value,key.modifier)" :aria-label="key.label">
+                        <template x-if="key.icon"><hk-icon :name="key.icon"></hk-icon></template>
+                        <span x-show="!key.icon" x-text="key.label"></span>
+                      </button>
+                    </template>
+                  </div>
+                </template>
+              </div>
+              <div class="shortcut-keyboard-side">
+                <div class="shortcut-keyboard-grid shortcut-keyboard-navigation">
+                  <template x-for="(key,keyIndex) in shortcutKeyboardNavigationKeys" :key="'list-navigation-key-'+keyIndex">
+                    <button class="shortcut-keyboard-key" type="button" :class="{'is-selected':isShortcutKeySelected(key.value)}" :aria-pressed="isShortcutKeySelected(key.value).toString()" @click="pressShortcutKey(key.value)" :aria-label="key.label">
+                      <template x-if="key.icon"><hk-icon :name="key.icon"></hk-icon></template>
+                      <span x-show="!key.icon" x-text="key.label"></span>
+                    </button>
+                  </template>
+                </div>
+                <div class="shortcut-keyboard-grid shortcut-keyboard-numpad">
+                  <template x-for="(key,keyIndex) in shortcutKeyboardNumpadKeys" :key="'list-numpad-key-'+keyIndex">
+                    <button class="shortcut-keyboard-key" type="button" :class="{'shortcut-keyboard-wide':key.wide,'shortcut-keyboard-tall':key.tall,'is-selected':isShortcutKeySelected(key.value)}" :aria-pressed="isShortcutKeySelected(key.value).toString()" @click="pressShortcutKey(key.value)"><span x-text="key.label"></span></button>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
         <div class="card table-wrap">
-          <table class="data-table hotkey-table"><thead><tr><th>快捷键</th><th>应用</th><th>状态</th><th>PID / TID</th><th>程序路径</th></tr></thead>
+          <table class="data-table hotkey-table" :class="{'hide-advanced':!settings.showAdvanced}"><thead><tr><th x-text="t('快捷键')"></th><th x-text="t('应用')"></th><th x-text="t('状态')"></th><th x-text="t('程序路径')"></th><th class="row-action-col" x-text="t('操作')"></th></tr></thead>
           <tbody>
             <template x-for="h in filteredHotkeys" :key="h.id"><tr :class="{selected:selectedId===h.id}" @click="selectRow(h.id)">
               <td><div class="keys"><template x-for="(k,i) in h.keys"><span style="display:contents"><span class="keycap" x-text="k"></span><span class="plus" x-show="i<h.keys.length-1">+</span></span></template></div></td>
-              <td><div class="app-cell"><div class="app-icon" :class="h.iconClass"><img class="app-icon-image" :src="h.iconSource" x-show="h.iconSource" alt=""><span x-show="!h.iconSource" x-text="h.icon"></span></div><div><div class="app-title" x-text="h.app"></div><div class="app-exe" x-text="h.exe"></div></div></div></td>
-              <td><span class="dot"></span><span class="status">已占用</span></td><td x-text="h.pid"></td><td class="path" x-text="h.path"></td>
+              <td><div class="app-cell"><div class="app-icon" x-app-icon="h"></div><div class="app-copy"><div class="app-title" x-text="appName(h)"></div></div></div></td>
+              <td><span class="dot"></span><span class="status" x-text="t('已占用')"></span></td><td class="path" x-text="displayPath(h.path)"></td>
+              <td class="row-action"><button class="row-open-path" type="button" :disabled="!hasOpenablePath(h)" :title="hasOpenablePath(h)?openPathTitle(h):t('该热键未提供程序路径')" @click.stop="openHotkeyFolder(h)"><hk-icon name="folder"></hk-icon><span x-text="t('打开路径')"></span></button></td>
             </tr></template>
           </tbody></table>
-          <div class="empty" x-show="filteredHotkeys.length===0">没有找到匹配的热键。</div>
+          <div class="empty" x-show="filteredHotkeys.length===0"><hk-icon name="search"></hk-icon><span x-text="t('没有找到匹配的热键。')"></span></div>
         </div>
 
         <div class="card detail-panel" x-show="selected">
-          <div class="detail-toolbar"><div class="app-cell grow"><div class="app-icon" :class="selected?.iconClass"><img class="app-icon-image" :src="selected?.iconSource" x-show="selected?.iconSource" alt=""><span x-show="!selected?.iconSource" x-text="selected?.icon"></span></div><div><div><b x-text="selected?.app"></b> <span class="app-exe" x-text="selected?.exe"></span></div><span class="mini-badge">● 正在占用此热键</span></div></div>
-            <button class="btn btn-danger" :disabled="selected && selected.canRelease===false" @click="openRelease()">◯ 释放热键</button><button class="btn btn-primary" @click="openModify()">✎ 修改热键</button><button class="btn" :disabled="selected && selected.canRelease===false" @click="openLocation()">▣ 打开位置</button><button class="btn" @click="copyPath()">▢ 复制路径</button><button class="btn" @click="openDetail()">ⓘ 查看详细信息</button>
+          <div class="detail-toolbar"><div class="app-cell grow"><div class="app-icon" x-app-icon="selected"></div><div class="app-copy"><div class="app-title" x-text="appName(selected)"></div></div><span class="mini-badge" x-text="t('正在占用此热键')"></span></div>
+            <button class="btn btn-danger" :disabled="selected && selected.canRelease===false" @click="openRelease()"><hk-icon name="unlink"></hk-icon><span x-text="t('释放热键')"></span></button><button class="btn btn-primary" @click="openModify()"><hk-icon name="edit"></hk-icon><span x-text="t('修改热键')"></span></button><button class="btn" :disabled="selected && selected.canRelease===false" @click="openLocation()"><hk-icon name="folder"></hk-icon><span x-text="t('打开位置')"></span></button><button class="btn" @click="copyPath()"><hk-icon name="copy"></hk-icon><span x-text="t('复制路径')"></span></button><button class="btn" @click="openDetail()"><hk-icon name="details"></hk-icon><span x-text="t('查看详细信息')"></span></button>
           </div>
-          <div class="detail-grid"><dl class="info-list"><dt>进程名称</dt><dd x-text="selected?.exe"></dd><dt>文件路径</dt><dd x-text="selected?.path"></dd><dt>窗口标题</dt><dd x-text="selected?.window"></dd><dt>公司信息</dt><dd x-text="selected?.company"></dd><dt>文件描述</dt><dd x-text="selected?.desc"></dd><dt>进程 PID / TID</dt><dd x-text="selected?.pid"></dd></dl></div>
+          <div class="detail-body"><dl class="info-list"><dt x-text="t('进程名称')"></dt><dd x-text="selected?.exe"></dd><dt x-text="t('文件路径')"></dt><dd x-text="displayPath(selected?.path)"></dd><dt x-show="selected?.window" x-text="t('窗口标题')"></dt><dd x-show="selected?.window" x-text="selected?.window"></dd><dt x-show="selected?.company" x-text="t('公司信息')"></dt><dd x-show="selected?.company" x-text="displayCompany(selected?.company)"></dd><dt x-show="selected?.desc" x-text="t('文件描述')"></dt><dd x-show="selected?.desc" x-text="displayDesc(selected)"></dd></dl>
+            <div class="detail-tips"><div class="notice warn"><div class="notice-title"><hk-icon name="warning"></hk-icon><span x-text="t('释放热键为临时操作')"></span></div><p x-text="t('释放后，对应应用可能会重新注册该快捷键。')"></p></div></div>
+          </div>
         </div>
       </section>
 
       <section class="page detail-page" x-show="page==='detail' && selected">
-        <div class="page-head"><div><button class="btn btn-ghost btn-sm" @click="nav('list')">‹ 返回</button><h1 style="margin-top:10px">热键详情</h1></div></div>
-        <div class="card hero-hotkey"><div class="keys"><template x-for="(k,i) in selected?.keys"><span style="display:contents"><span class="keycap" x-text="k"></span><span class="plus" x-show="i<selected.keys.length-1">+</span></span></template></div><span style="font-size:28px;color:#83979F">+</span><div class="app-icon" :class="selected?.iconClass"><img class="app-icon-image" :src="selected?.iconSource" x-show="selected?.iconSource" alt=""><span x-show="!selected?.iconSource" x-text="selected?.icon"></span></div><div><div class="app-title" style="font-size:22px" x-text="selected?.app"></div><div class="app-exe" style="font-size:14px" x-text="selected?.exe"></div></div><span class="mini-badge">● 已占用</span></div>
+        <div class="page-head"><div><button class="btn btn-ghost btn-sm" @click="nav('list')"><hk-icon name="arrow-left"></hk-icon><span x-text="t('返回')"></span></button><h1 style="margin-top:10px" x-text="t('热键详情')"></h1></div></div>
+        <div class="card hero-hotkey"><div class="keys"><template x-for="(k,i) in selected?.keys"><span style="display:contents"><span class="keycap" x-text="k"></span><span class="plus" x-show="i<selected.keys.length-1">+</span></span></template></div><hk-icon class="hotkey-owner" name="arrow-right"></hk-icon><div class="app-icon" x-app-icon="selected"></div><div><div class="app-title" style="font-size:22px" x-text="appName(selected)"></div></div><span class="mini-badge" x-text="selected?.holdType?t('按住型占用'):t('已占用')"></span></div>
         <div class="detail-columns">
-          <div><div class="card detail-block"><div class="block-title">✚ 基本信息</div>
-            <div class="kv"><span class="k">程序名称</span><span x-text="selected?.app"></span></div><div class="kv"><span class="k">进程名称</span><span x-text="selected?.exe"></span></div><div class="kv"><span class="k">进程路径</span><span x-text="selected?.path"></span></div><div class="kv"><span class="k">窗口标题</span><span x-text="selected?.window"></span></div><div class="kv"><span class="k">PID / TID</span><span x-text="selected?.pid"></span></div><div class="kv"><span class="k">公司信息</span><span x-text="selected?.company"></span></div><div class="kv"><span class="k">文件描述</span><span x-text="selected?.desc"></span></div><div class="kv"><span class="k">文件版本</span><span x-text="selected?.version"></span></div><div class="kv"><span class="k">快捷键类型</span><span x-text="selected?.type"></span></div><div class="kv"><span class="k">注册状态</span><span class="success-text">● 已注册（当前正在占用）</span></div>
+          <div><div class="card detail-block"><div class="block-title"><hk-icon name="info"></hk-icon><span x-text="t('基本信息')"></span></div>
+            <div class="kv"><span class="k" x-text="t('程序名称')"></span><span x-text="appName(selected)"></span></div><div class="kv"><span class="k" x-text="t('进程名称')"></span><span x-text="selected?.exe"></span></div><div class="kv" x-show="settings.showAdvanced"><span class="k" x-text="t('进程路径')"></span><span x-text="displayPath(selected?.path)"></span></div><div class="kv" x-show="selected?.window"><span class="k" x-text="t('窗口标题')"></span><span x-text="selected?.window"></span></div><div class="kv" x-show="settings.showAdvanced"><span class="k">PID / TID</span><span x-text="selected?.pid"></span></div><div class="kv" x-show="selected?.company"><span class="k" x-text="t('公司信息')"></span><span x-text="displayCompany(selected?.company)"></span></div><div class="kv" x-show="selected?.desc"><span class="k" x-text="t('文件描述')"></span><span x-text="displayDesc(selected)"></span></div><div class="kv" x-show="selected?.version"><span class="k" x-text="t('文件版本')"></span><span x-text="selected?.version"></span></div><div class="kv"><span class="k" x-text="t('快捷键类型')"></span><span x-text="displayType(selected?.type)"></span></div><div class="kv"><span class="k" x-text="t('注册状态')"></span><template x-if="selected?.holdType"><span class="warn-text"><span class="dot" style="background:#D18B16"></span><span x-text="t('按住型占用')"></span></span></template><template x-if="!selected?.holdType"><span class="success-text"><span class="dot"></span><span x-text="t('已注册（当前正在占用）')"></span></span></template></div>
           </div>
-          <div class="card detail-block" style="margin-top:14px"><div class="block-title">▤ 高级信息</div>
-            <div class="kv"><span class="k">Hotkey ID</span><span x-text="selected?.hotkeyId"></span></div><div class="kv"><span class="k">HWND（窗口句柄）</span><span x-text="selected?.hwnd"></span></div><div class="kv"><span class="k">线程 ID</span><span x-text="selected?.thread"></span></div><div class="kv"><span class="k">热键对象</span><span x-text="selected?.object"></span></div><div class="kv"><span class="k">创建时间</span><span x-text="selected?.created"></span></div>
+          <div class="card detail-block" style="margin-top:14px" x-show="settings.showAdvanced && !selected?.holdType"><div class="block-title"><hk-icon name="chip"></hk-icon><span x-text="t('高级信息')"></span></div>
+            <div class="kv"><span class="k">Hotkey ID</span><span x-text="selected?.hotkeyId"></span></div><div class="kv"><span class="k" x-text="t('HWND（窗口句柄）')"></span><span x-text="selected?.hwnd"></span></div><div class="kv"><span class="k" x-text="t('线程 ID')"></span><span x-text="selected?.thread"></span></div><div class="kv"><span class="k" x-text="t('热键对象')"></span><span x-text="selected?.object"></span></div><div class="kv" x-show="selected?.created"><span class="k" x-text="t('创建时间')"></span><span x-text="selected?.created"></span></div>
           </div></div>
-          <div><div class="card action-stack"><div class="block-title">⚙ 操作</div><button class="btn btn-danger" @click="openRelease()">◯ <b>释放热键</b></button><button class="btn btn-primary" @click="openModify()">✎ <b>修改热键</b></button><button class="btn" @click="openLocation()">▣ <b>打开位置</b></button><button class="btn" @click="copyPath()">▢ <b>复制路径</b></button><button class="btn" @click="nav('list')">ⓘ <b>在热键列表中定位</b></button></div></div>
+          <div><div class="card action-stack"><div class="block-title"><hk-icon name="actions"></hk-icon><span x-text="t('操作')"></span></div><button class="btn btn-danger" :disabled="selected && selected.canRelease===false" @click="openRelease()"><hk-icon name="unlink"></hk-icon><b x-text="t('释放热键')"></b></button><button class="btn" @click="openLocation()"><hk-icon name="folder"></hk-icon><b x-text="t('打开位置')"></b></button><button class="btn" @click="copyPath()"><hk-icon name="copy"></hk-icon><b x-text="t('复制路径')"></b></button><button class="btn" @click="nav('list')"><hk-icon name="locate"></hk-icon><b x-text="t('在热键列表中定位')"></b></button></div></div>
         </div>
       </section>
 
-      <section class="page" x-show="page==='conflict'">
-        <div class="page-head"><div><h1>冲突检测</h1></div></div>
-        <div class="card" style="padding:22px;margin-bottom:18px;border-color:#9CDDD9"><div style="font-weight:800;margin-bottom:13px">输入快捷键组合</div><div style="display:flex;gap:12px;align-items:center"><label class="searchbox" style="height:52px"><span>⌨</span><input x-model="conflictInput"></label><button class="btn btn-primary" style="height:52px;min-width:290px" @click="detectConflict()">⌕ 检测快捷键是否被占用</button></div></div>
-        <div class="two-col">
-          <div><h2 style="font-size:22px">检测结果</h2>
-            <template x-if="!conflictResult"><div class="card result-card good"><div class="result-title"><span class="result-icon">✓</span>等待检测</div></div></template>
-            <template x-if="conflictResult?.available"><div class="card result-card good"><div class="result-title"><span class="result-icon">✓</span>该快捷键组合可用 <div class="keys"><template x-for="(k,i) in conflictResult.hotkey.split('+')"><span style="display:contents"><span class="keycap" x-text="k.trim()"></span><span class="plus" x-show="i<conflictResult.hotkey.split('+').length-1">+</span></span></template></div></div><button class="btn btn-sm" @click="notify('已加入待用快捷键（原型模拟）')">＋ 添加为快捷键</button></div></template>
-            <template x-if="conflictResult?.error && !conflictResult.item"><div class="card result-card bad"><div class="result-title"><span class="result-icon">!</span><span x-text="conflictResult.error"></span></div></div></template>
-            <template x-if="conflictResult && !conflictResult.available && conflictResult.item"><div class="card result-card bad"><div class="result-title"><span class="result-icon">!</span><span>该快捷键已被占用</span></div><div class="card" style="padding:14px"><div class="app-cell"><div class="app-icon" :class="conflictResult.item.iconClass"><img class="app-icon-image" :src="conflictResult.item.iconSource" x-show="conflictResult.item.iconSource" alt=""><span x-show="!conflictResult.item.iconSource" x-text="conflictResult.item.icon"></span></div><div><div class="app-title" x-text="conflictResult.item.app"></div><div class="app-exe" x-text="conflictResult.item.exe"></div></div><span style="margin-left:auto" class="mini-badge">● 已占用</span><button class="btn btn-sm" @click="openDetail(conflictResult.item.id)">▣ 查看占用详情</button></div><div class="info-list" style="margin-top:13px"><dt>进程路径</dt><dd x-text="conflictResult.item.path"></dd><dt>进程 PID / TID</dt><dd x-text="conflictResult.item.pid"></dd></div></div></div></template>
+      <section class="page conflict-page" x-show="page==='conflict'">
+        <div class="page-head"><div><h1 x-text="t('冲突检测')"></h1></div></div>
+        <div class="conflict-controls" @click.outside="shortcutKeyboardOpen=false">
+          <div class="conflict-input-label" x-text="t('输入快捷键组合')"></div>
+          <div class="conflict-control-row">
+            <div class="conflict-key-field" tabindex="0" role="textbox" aria-readonly="true" :aria-label="t('快捷键组合，点击后按下按键')" @click="$el.focus()" @keydown="captureConflictKey($event)">
+              <div class="keys conflict-keycaps" x-show="conflictInputParts.length">
+                <template x-for="(k,i) in conflictInputParts" :key="'conflict-key-'+i"><span style="display:contents"><span class="keycap" x-text="k"></span><span class="plus" x-show="i<conflictInputParts.length-1">+</span></span></template>
+              </div>
+              <span class="conflict-key-placeholder" x-show="!conflictInputParts.length" x-text="t('选择或按下快捷键')"></span>
+              <span class="conflict-key-actions">
+                <button class="conflict-key-action" type="button" x-show="conflictInput" :title="t('清空')" :aria-label="t('清空快捷键')" @click.stop="resetConflictInput()"><hk-icon name="close"></hk-icon></button>
+                <button class="conflict-key-action" type="button" :title="t('屏幕键盘')" :aria-label="t('打开屏幕键盘')" :aria-expanded="(shortcutKeyboardOpen&&shortcutKeyboardTarget==='conflict').toString()" aria-controls="shortcut-keyboard" @click.stop="toggleShortcutKeyboard('conflict')"><hk-icon name="keyboard"></hk-icon></button>
+              </span>
+            </div>
+            <div class="conflict-actions">
+              <button class="btn btn-primary conflict-detect-btn" :disabled="conflictRunning" @click="startConflictDetection()"><hk-icon name="search"></hk-icon><span x-text="conflictRunning?t('检测中…'):t('开始检测')"></span></button>
+            </div>
+          </div>
+          <div id="shortcut-keyboard" class="shortcut-keyboard" x-show="shortcutKeyboardOpen&&shortcutKeyboardTarget==='conflict'" x-cloak role="group" :aria-label="t('屏幕键盘')" @mousedown.prevent>
+            <div class="shortcut-keyboard-head"><strong x-text="t('键盘')"></strong><button class="btn btn-sm" type="button" @click="clearShortcutInput()"><hk-icon name="erase"></hk-icon><span x-text="t('清空')"></span></button></div>
+            <div class="shortcut-keyboard-layout">
+              <div class="shortcut-keyboard-main">
+                <template x-for="(row,rowIndex) in shortcutKeyboardMainRows" :key="'main-row-'+rowIndex">
+                  <div class="shortcut-keyboard-row">
+                    <template x-for="(key,keyIndex) in row" :key="'main-key-'+rowIndex+'-'+keyIndex">
+                      <button class="shortcut-keyboard-key" type="button" :style="{'flex-grow':key.grow||1}" :class="{'is-selected':isShortcutKeySelected(key.value),'is-modifier':key.modifier}" :aria-pressed="isShortcutKeySelected(key.value).toString()" @click="pressShortcutKey(key.value,key.modifier)" :aria-label="key.label">
+                        <template x-if="key.icon"><hk-icon :name="key.icon"></hk-icon></template>
+                        <span x-show="!key.icon" x-text="key.label"></span>
+                      </button>
+                    </template>
+                  </div>
+                </template>
+              </div>
+              <div class="shortcut-keyboard-side">
+                <div class="shortcut-keyboard-grid shortcut-keyboard-navigation">
+                  <template x-for="(key,keyIndex) in shortcutKeyboardNavigationKeys" :key="'navigation-key-'+keyIndex">
+                    <button class="shortcut-keyboard-key" type="button" :class="{'is-selected':isShortcutKeySelected(key.value)}" :aria-pressed="isShortcutKeySelected(key.value).toString()" @click="pressShortcutKey(key.value)" :aria-label="key.label">
+                      <template x-if="key.icon"><hk-icon :name="key.icon"></hk-icon></template>
+                      <span x-show="!key.icon" x-text="key.label"></span>
+                    </button>
+                  </template>
+                </div>
+                <div class="shortcut-keyboard-grid shortcut-keyboard-numpad">
+                  <template x-for="(key,keyIndex) in shortcutKeyboardNumpadKeys" :key="'numpad-key-'+keyIndex">
+                    <button class="shortcut-keyboard-key" type="button" :class="{'shortcut-keyboard-wide':key.wide,'shortcut-keyboard-tall':key.tall,'is-selected':isShortcutKeySelected(key.value)}" :aria-pressed="isShortcutKeySelected(key.value).toString()" @click="pressShortcutKey(key.value)"><span x-text="key.label"></span></button>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="conflict-layout">
+          <div class="conflict-result">
+            <div class="conflict-result-heading">
+              <h2 x-text="t('检测结果')"></h2>
+              <div class="conflict-result-tools">
+                <span class="conflict-status" :class="{'is-running':conflictRunning}" aria-live="polite" x-text="conflictRunning?t('检测中…'):(conflictState==='done'?t('检测完成'):t('未开始'))"></span>
+                <button class="btn btn-sm btn-ghost" type="button" x-show="conflictState!=='idle'" :disabled="conflictRunning" @click="redetectConflict()"><hk-icon name="retry"></hk-icon><span x-text="t('重新检测')"></span></button>
+              </div>
+            </div>
+            <div class="conflict-progress" x-show="conflictState!=='idle'||conflictProgressing" x-cloak :class="{'is-checking':conflictProgressing}" role="progressbar" :aria-label="t('检测进度')"><span></span></div>
+            <template x-if="!conflictResult"><div class="card result-card neutral conflict-outcome"><div class="result-title"><span class="result-icon"><hk-icon :name="conflictRunning?'loading':'clock'"></hk-icon></span><span x-text="conflictRunning?t('正在检测'):t('等待检测')"></span></div></div></template>
+            <template x-if="conflictResult?.available"><div class="card result-card good conflict-outcome"><div class="result-title"><span class="result-icon"><hk-icon name="check"></hk-icon></span><span x-text="t('该快捷键组合可用')"></span><div class="keys"><template x-for="(k,i) in conflictResult.hotkey.split('+')"><span style="display:contents"><span class="keycap" x-text="k.trim()"></span><span class="plus" x-show="i<conflictResult.hotkey.split('+').length-1">+</span></span></template></div></div><div class="result-actions"><button class="btn" type="button" @click="copyConflictHotkey()"><hk-icon name="copy"></hk-icon><span x-text="t('复制组合键')"></span></button></div></div></template>
+            <template x-if="conflictResult?.error && !conflictResult.item"><div class="card result-card bad conflict-outcome"><div class="result-title"><span class="result-icon"><hk-icon name="alert"></hk-icon></span><span x-text="conflictResult.error"></span></div></div></template>
+            <template x-if="conflictResult && !conflictResult.available && conflictResult.item"><div class="card result-card bad conflict-outcome"><div class="result-title"><span class="result-icon"><hk-icon name="alert"></hk-icon></span><span x-text="t('该快捷键已被占用')"></span><div class="keys"><template x-for="(k,i) in conflictResult.hotkey.split('+')"><span style="display:contents"><span class="keycap" x-text="k.trim()"></span><span class="plus" x-show="i<conflictResult.hotkey.split('+').length-1">+</span></span></template></div></div><div class="card conflict-app-card" x-show="conflictResult.item.ownerKnown!==false"><div class="conflict-app-head"><div class="app-icon" x-app-icon="conflictResult.item"></div><div class="app-copy"><div class="app-title" x-text="appName(conflictResult.item)||t('未知应用')"></div></div><span class="conflict-app-state"><span class="dot"></span><span x-text="conflictResult.item.holdType?t('按住型占用'):t('已占用')"></span></span><button class="btn btn-sm" @click="openConflictItem()"><hk-icon name="details"></hk-icon><span x-text="t('查看占用详情')"></span></button></div><dl class="conflict-app-facts"><div x-show="conflictPathKnown(conflictResult.item)"><dt><hk-icon name="folder"></hk-icon><span x-text="t('进程路径')"></span></dt><dd x-text="displayPath(conflictResult.item.path)"></dd></div><div x-show="conflictResult.item.company"><dt><hk-icon name="app"></hk-icon><span x-text="t('公司信息')"></span></dt><dd x-text="displayCompany(conflictResult.item.company)"></dd></div><div x-show="conflictResult.item.desc && !conflictResult.item.holdType"><dt><hk-icon name="details"></hk-icon><span x-text="t('文件描述')"></span></dt><dd x-text="displayDesc(conflictResult.item)"></dd></div><div x-show="conflictPidKnown(conflictResult.item)"><dt><hk-icon name="chip"></hk-icon><span x-text="t('进程 PID / TID')"></span></dt><dd x-text="conflictResult.item.pid"></dd></div></dl></div><div class="conflict-unknown" x-show="conflictResult.item.ownerKnown===false"><hk-icon name="info"></hk-icon><span x-text="t('当前扫描方式只能确认组合键被占用，无法识别所属程序。')"></span></div></div></template>
           </div>
         </div>
       </section>
 
-      <section class="page" x-show="page==='history'">
-        <div class="page-head"><div><h1>操作历史</h1></div></div>
-        <div class="history-toolbar"><div class="segmented"><button :class="{active:historyFilter==='all'}" @click="historyFilter='all'">☷ 全部操作</button><button :class="{active:historyFilter==='release'}" @click="historyFilter='release'">◯ 释放热键</button><button :class="{active:historyFilter==='modify'}" @click="historyFilter='modify'">✎ 修改热键</button><button :class="{active:historyFilter==='conflict'}" @click="historyFilter='conflict'">ⓘ 冲突检测</button></div><label class="searchbox" style="max-width:370px">⌕ <input placeholder="搜索应用名称、快捷键或操作结果…"></label></div>
-        <div class="history-layout"><div><div class="card table-wrap"><table class="data-table"><thead><tr><th>时间</th><th>操作类型</th><th>快捷键</th><th>应用</th><th>结果</th><th>操作</th></tr></thead><tbody><template x-for="(h,i) in filteredHistory" :key="h.time+i"><tr><td x-text="h.time"></td><td x-text="h.typeName"></td><td><div class="keys"><template x-for="(k,j) in h.keys"><span style="display:contents"><span class="keycap" x-text="k"></span><span class="plus" x-show="j<h.keys.length-1">+</span></span></template></div></td><td><div class="app-cell"><div class="app-icon" :class="h.iconClass"><img class="app-icon-image" :src="h.iconSource" x-show="h.iconSource" alt=""><span x-show="!h.iconSource" x-text="h.icon"></span></div><div><div class="app-title" x-text="h.app"></div><div class="app-exe" x-text="h.exe"></div></div></div></td><td><span :class="resultClass(h.result)" x-text="h.result"></span></td><td><a href="#" class="link" @click.prevent="notify('已打开该条操作记录详情（原型模拟）')">查看详情</a></td></tr></template></tbody></table></div><div class="pagination"><button>‹</button><button class="active">1</button><button>2</button><button>3</button><button>4</button><button>›</button></div></div></div>
+      <section class="page history-page" x-show="page==='history'">
+        <div class="page-head">
+          <div><h1 x-text="t('操作历史')"></h1></div>
+          <div class="actions">
+            <label class="history-range">
+              <hk-icon name="calendar"></hk-icon>
+              <select x-model="historyRange" @change="historyPage=1" :aria-label="t('时间范围')">
+                <option value="7" x-text="t('近 7 天')"></option>
+                <option value="30" x-text="t('近 30 天')"></option>
+                <option value="all" x-text="t('全部记录')"></option>
+              </select>
+              <hk-icon name="chevron-down"></hk-icon>
+            </label>
+          </div>
+        </div>
+
+        <div class="history-toolbar">
+          <div class="segmented history-filters">
+            <button type="button" :class="{active:historyFilter==='all'}" @click="setHistoryFilter('all')"><hk-icon name="list"></hk-icon><span x-text="t('全部操作')"></span><span class="seg-count" x-text="history.length"></span></button>
+            <button type="button" :class="{active:historyFilter==='release'}" @click="setHistoryFilter('release')"><hk-icon name="unlink"></hk-icon><span x-text="t('释放热键')"></span><span class="seg-count" x-text="historyCount('release')"></span></button>
+            <button type="button" :class="{active:historyFilter==='modify'}" @click="setHistoryFilter('modify')"><hk-icon name="edit"></hk-icon><span x-text="t('修改热键')"></span><span class="seg-count" x-text="historyCount('modify')"></span></button>
+            <button type="button" :class="{active:historyFilter==='conflict'}" @click="setHistoryFilter('conflict')"><hk-icon name="scan"></hk-icon><span x-text="t('冲突检测')"></span><span class="seg-count" x-text="historyCount('conflict')"></span></button>
+          </div>
+          <label class="searchbox history-search">
+            <hk-icon name="search"></hk-icon>
+            <input :aria-label="t('搜索操作历史')" :placeholder="t('搜索应用名称、快捷键或操作结果…')" x-model="historySearch" @input="historyPage=1">
+            <button class="search-clear" type="button" :aria-label="t('清空搜索')" x-show="historySearch" @click.prevent="clearHistorySearch()"><hk-icon name="close"></hk-icon></button>
+          </label>
+        </div>
+
+        <div class="history-layout">
+          <div class="history-main">
+            <div class="card history-card">
+              <div class="history-table-wrap" x-show="filteredHistory.length">
+                <table class="data-table history-table">
+                  <thead><tr><th x-text="t('时间')"></th><th x-text="t('操作类型')"></th><th x-text="t('快捷键')"></th><th x-text="t('应用')"></th><th x-text="t('结果')"></th><th x-text="t('操作')"></th></tr></thead>
+                  <tbody>
+                    <template x-for="(h,index) in pagedHistory" :key="h.id || (h.time+'/'+index)">
+                      <tr @click="openHistoryDetail(h)">
+                        <td class="history-time" x-text="h.time"></td>
+                        <td><span class="history-type" :class="'type-'+h.type"><hk-icon :name="historyTypeIcon(h.type)"></hk-icon><span x-text="historyTypeName(h)"></span></span></td>
+                        <td><div class="keys history-keys"><template x-for="(k,j) in h.keys" :key="'history-key-'+index+'-'+j"><span style="display:contents"><span class="keycap" x-text="k"></span><span class="plus" x-show="j<h.keys.length-1">+</span></span></template></div></td>
+                        <td><div class="app-cell"><div class="app-icon" x-app-icon="h"></div><div class="app-copy"><div class="app-title" x-text="historyAppName(h)"></div></div></div></td>
+                        <td><span class="history-result" :class="historyResultClass(h)"><span class="result-dot"></span><span x-text="historyResultText(h)"></span></span></td>
+                        <td class="history-actions"><button class="history-link" type="button" @click.stop="openHistoryDetail(h)" x-text="t('查看详情')"></button></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="history-empty" x-show="filteredHistory.length===0">
+                <hk-icon name="history"></hk-icon>
+                <strong x-text="history.length===0?t('还没有操作记录'):t('没有符合条件的记录')"></strong>
+                <button class="btn btn-primary" type="button" x-show="history.length===0" @click="nav('conflict')"><hk-icon name="scan"></hk-icon><span x-text="t('去冲突检测')"></span></button>
+                <button class="btn" type="button" x-show="history.length>0" @click="resetHistoryFilters()" x-text="t('清除筛选')"></button>
+              </div>
+
+              <div class="history-footer" x-show="filteredHistory.length">
+                <span class="history-total" x-text="historyTotalText(filteredHistory.length)"></span>
+                <div class="history-pagination" :aria-label="t('操作历史分页')">
+                  <button type="button" :disabled="currentHistoryPage<=1" @click="goHistoryPage(currentHistoryPage-1)" :aria-label="t('上一页')"><hk-icon name="chevron-left"></hk-icon></button>
+                  <template x-for="item in historyPageItems" :key="item.key">
+                    <button type="button" :class="{active:item.page===currentHistoryPage}" :disabled="item.ellipsis" @click="goHistoryPage(item.page)" x-text="item.label"></button>
+                  </template>
+                  <button type="button" :disabled="currentHistoryPage>=historyPageCount" @click="goHistoryPage(currentHistoryPage+1)" :aria-label="t('下一页')"><hk-icon name="chevron-right"></hk-icon></button>
+                </div>
+                <label class="history-page-size"><span x-text="t('每页')"></span>
+                  <select x-model.number="historyPageSize" @change="historyPage=1" :aria-label="t('每页条数')">
+                    <option :value="10">10</option>
+                    <option :value="20">20</option>
+                    <option :value="50">50</option>
+                  </select> <span x-text="t('条')"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <aside class="history-aside">
+            <div class="card today-card">
+              <div class="history-panel-head"><div><hk-icon name="chart"></hk-icon><b x-text="t('今日统计')"></b></div><span x-text="todayLabel"></span></div>
+              <div class="today-list">
+                <div class="today-stat">
+                  <span class="today-stat-icon is-release"><hk-icon name="unlink"></hk-icon></span>
+                  <div class="today-stat-main"><span x-text="t('今日释放热键')"></span><strong><b x-text="todayStats.release"></b><small x-text="t('次')"></small></strong></div>
+                  <div class="today-stat-delta" :class="historyDeltaClass(todayStats.releaseDelta)"><span x-text="historyDeltaText(todayStats.releaseDelta)"></span><small x-text="t('较昨日')"></small></div>
+                </div>
+                <div class="today-stat">
+                  <span class="today-stat-icon is-modify"><hk-icon name="edit"></hk-icon></span>
+                  <div class="today-stat-main"><span x-text="t('今日修改热键')"></span><strong><b x-text="todayStats.modify"></b><small x-text="t('次')"></small></strong></div>
+                  <div class="today-stat-delta" :class="historyDeltaClass(todayStats.modifyDelta)"><span x-text="historyDeltaText(todayStats.modifyDelta)"></span><small x-text="t('较昨日')"></small></div>
+                </div>
+                <div class="today-stat">
+                  <span class="today-stat-icon is-conflict"><hk-icon name="scan"></hk-icon></span>
+                  <div class="today-stat-main"><span x-text="t('今日冲突检测')"></span><strong><b x-text="todayStats.conflict"></b><small x-text="t('次')"></small></strong></div>
+                  <div class="today-stat-delta" :class="historyDeltaClass(todayStats.conflictDelta)"><span x-text="historyDeltaText(todayStats.conflictDelta)"></span><small x-text="t('较昨日')"></small></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card result-summary-card">
+              <div class="history-panel-head"><div><hk-icon name="chart"></hk-icon><b x-text="t('操作结果统计')"></b></div><span x-text="weekRangeLabel"></span></div>
+              <div class="result-summary-total"><strong x-text="weekStats.total"></strong><span x-text="t('次操作')"></span><em x-text="t('近 7 天')"></em></div>
+              <div class="result-stack" aria-hidden="true">
+                <span class="is-success" :style="{width:weekStats.success.percent+'%'}"></span>
+                <span class="is-fail" :style="{width:weekStats.failed.percent+'%'}"></span>
+                <span class="is-conflict" :style="{width:weekStats.conflict.percent+'%'}"></span>
+              </div>
+              <div class="result-rows">
+                <div class="result-row">
+                  <div class="result-row-head"><span class="result-label"><span class="result-swatch is-success"></span><span x-text="t('操作成功')"></span></span><b x-text="weekStats.success.count"></b><em x-text="weekStats.success.percent+'%'"></em></div>
+                  <div class="result-track"><span class="is-success" :style="{width:weekStats.success.percent+'%'}"></span></div>
+                </div>
+                <div class="result-row">
+                  <div class="result-row-head"><span class="result-label"><span class="result-swatch is-fail"></span><span x-text="t('操作失败')"></span></span><b x-text="weekStats.failed.count"></b><em x-text="weekStats.failed.percent+'%'"></em></div>
+                  <div class="result-track"><span class="is-fail" :style="{width:weekStats.failed.percent+'%'}"></span></div>
+                </div>
+                <div class="result-row">
+                  <div class="result-row-head"><span class="result-label"><span class="result-swatch is-conflict"></span><span x-text="t('发现冲突')"></span></span><b x-text="weekStats.conflict.count"></b><em x-text="weekStats.conflict.percent+'%'"></em></div>
+                  <div class="result-track"><span class="is-conflict" :style="{width:weekStats.conflict.percent+'%'}"></span></div>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
       </section>
 
-      <section class="page" x-show="page==='settings'">
-        <div class="page-head"><div><h1>设置</h1></div></div>
-        <div class="settings-layout"><div class="card settings-nav"><button :class="{active:settingsTab==='general'}" @click="settingsTab='general'">⚙　常规</button><button :class="{active:settingsTab==='display'}" @click="settingsTab='display'">▣　显示</button><button :class="{active:settingsTab==='safety'}" @click="settingsTab='safety'">♢　安全确认</button></div>
-          <div>
-            <template x-if="settingsTab==='general'"><div><div class="card settings-section"><div class="settings-title">⚙ 常规</div><div class="setting-row"><div class="copy"><b>开机自动启动</b></div><button class="toggle" :class="{on:settings.startup}" @click="settings.startup=!settings.startup"></button></div><div class="setting-row"><div class="copy"><b>启动时自动扫描</b></div><button class="toggle" :class="{on:settings.autoScan}" @click="settings.autoScan=!settings.autoScan"></button></div></div><div class="card settings-section"><div class="settings-title">▣ 显示</div><div class="setting-row"><div class="copy"><b>显示系统热键</b></div><button class="toggle" :class="{on:settings.showSystem}" @click="settings.showSystem=!settings.showSystem"></button></div><div class="setting-row"><div class="copy"><b>显示高级信息</b></div><button class="toggle" :class="{on:settings.showAdvanced}" @click="settings.showAdvanced=!settings.showAdvanced"></button></div></div></div></template>
-            <template x-if="settingsTab==='display'"><div class="card settings-section"><div class="settings-title">▣ 显示</div><div class="setting-row"><div class="copy"><b>显示系统热键</b></div><button class="toggle" :class="{on:settings.showSystem}" @click="settings.showSystem=!settings.showSystem"></button></div><div class="setting-row"><div class="copy"><b>显示高级信息</b></div><button class="toggle" :class="{on:settings.showAdvanced}" @click="settings.showAdvanced=!settings.showAdvanced"></button></div></div></template>
-            <template x-if="settingsTab==='safety'"><div class="card settings-section"><div class="settings-title">♢ 安全确认</div><div class="setting-row"><div class="copy"><b>删除前二次确认</b></div><button class="toggle" :class="{on:settings.confirmDelete}" @click="settings.confirmDelete=!settings.confirmDelete"></button></div><div class="setting-row"><div class="copy"><b>保护系统关键热键</b></div><button class="toggle" :class="{on:settings.protectSystem}" @click="settings.protectSystem=!settings.protectSystem"></button></div></div></template>
-            <!-- 设置页内不再重复提供“关于”分栏 -->
+      <section class="page settings-page" x-show="page==='settings'">
+        <div class="page-head"><div><h1 x-text="t('设置')"></h1></div></div>
+        <div class="settings-layout">
+          <div class="settings-content">
+            <div id="settings-language" class="card settings-section">
+              <div class="settings-title"><hk-icon name="globe"></hk-icon><span x-text="t('语言')"></span></div>
+              <div class="setting-row">
+                <div class="copy"><b x-text="t('界面语言')"></b></div>
+                <div class="segmented" role="group" :aria-label="t('界面语言')">
+                  <button type="button" :class="{active:language==='zh'}" @click="setLanguage('zh')">简体中文</button>
+                  <button type="button" :class="{active:language==='en'}" @click="setLanguage('en')">English</button>
+                </div>
+              </div>
+            </div>
+            <div id="settings-general" class="card settings-section">
+              <div class="settings-title"><hk-icon name="gear"></hk-icon><span x-text="t('常规')"></span></div>
+              <div class="setting-row">
+                <div class="copy"><b x-text="t('开机自动启动')"></b></div>
+                <button class="toggle" type="button" role="switch" :aria-label="t('开机自动启动')" :aria-checked="settings.startup" :class="{on:settings.startup}" @click="setSetting('startup',!settings.startup)"></button>
+              </div>
+              <div class="setting-row">
+                <div class="copy"><b x-text="t('启动时自动扫描')"></b></div>
+                <button class="toggle" type="button" role="switch" :aria-label="t('启动时自动扫描')" :aria-checked="settings.autoScan" :class="{on:settings.autoScan}" @click="setSetting('autoScan',!settings.autoScan)"></button>
+              </div>
+            </div>
+            <div id="settings-display" class="card settings-section">
+              <div class="settings-title"><hk-icon name="monitor"></hk-icon><span x-text="t('显示')"></span></div>
+              <div class="setting-row">
+                <div class="copy"><b x-text="t('显示系统热键')"></b></div>
+                <button class="toggle" type="button" role="switch" :aria-label="t('显示系统热键')" :aria-checked="settings.showSystem" :class="{on:settings.showSystem}" @click="setSetting('showSystem',!settings.showSystem)"></button>
+              </div>
+              <div class="setting-row">
+                <div class="copy"><b x-text="t('显示高级信息')"></b></div>
+                <button class="toggle" type="button" role="switch" :aria-label="t('显示高级信息')" :aria-checked="settings.showAdvanced" :class="{on:settings.showAdvanced}" @click="setSetting('showAdvanced',!settings.showAdvanced)"></button>
+              </div>
+            </div>
+            <div id="settings-safety" class="card settings-section">
+              <div class="settings-title"><hk-icon name="shield"></hk-icon><span x-text="t('安全确认')"></span></div>
+              <label class="setting-check">
+                <input type="checkbox" :checked="settings.confirmDelete" @change="setSetting('confirmDelete',$event.target.checked)">
+                <span class="check-box" aria-hidden="true"><hk-icon name="check"></hk-icon></span>
+                <span x-text="t('删除前二次确认')"></span>
+              </label>
+              <label class="setting-check">
+                <input type="checkbox" :checked="settings.protectSystem" @change="setSetting('protectSystem',$event.target.checked)">
+                <span class="check-box" aria-hidden="true"><hk-icon name="check"></hk-icon></span>
+                <span x-text="t('保护系统关键热键')"></span>
+              </label>
+            </div>
           </div>
         </div>
       </section>
 
       <section class="page" x-show="page==='about'">
-        <div class="page-head"><div><h1>关于</h1></div></div>
-        <div class="card about-hero"><img src="./logo.png" class="big-logo"><div><h2>热键管家 · HotKeyHub</h2><p style="font-size:12px;margin-top:8px">当前版本 <span x-text="update.current||'0.1.0'"></span></p></div><div class="about-actions"><button class="btn btn-primary" :disabled="update.phase==='checking'" @click="update.phase==='available'?updateOpen=true:checkUpdate()"><template x-if="update.phase==='available'"><span>↓ 新版本 <span x-text="update.latest"></span></span></template><template x-if="update.phase!=='available'"><span x-text="update.phase==='checking'?'↻ 检查中…':'↻ 检查更新'"></span></template></button><a class="btn" @click="openExternal('https://github.com/Ronnie-Jiao/HotKeyHub')">◉ 查看 GitHub 仓库</a><button class="btn" @click="notify('LGPL 许可说明将在正式产品中打开')">↗ 查看开源许可</button><a class="btn" @click="openExternal('https://github.com/Ronnie-Jiao/HotKeyHub/issues')">◉ 在 GitHub 提交 Issue</a></div></div>
+        <div class="page-head"><div><h1 x-text="t('关于')"></h1></div></div>
+        <div class="card about-hero">
+          <img src="./logo.png" class="big-logo" alt="">
+          <div><h2 x-text="t('热键管家 · HotKeyHub')"></h2><p class="about-version"><span x-text="t('版本')"></span> <span x-text="appVersion"></span></p></div>
+          <div class="about-actions">
+            <button class="btn btn-primary" :disabled="update.phase==='checking'" @click="update.phase==='available'?updateOpen=true:checkUpdate()">
+              <hk-icon :name="update.phase==='available'?'download':(update.phase==='checking'?'loading':'refresh')"></hk-icon>
+              <span x-text="update.phase==='available'?t('新版本')+' '+update.latest:(update.phase==='checking'?t('检查中…'):t('检查更新'))"></span>
+            </button>
+          </div>
+        </div>
+        <div class="about-grid">
+          <div class="card about-card">
+            <h3><hk-icon name="book"></hk-icon><span x-text="t('帮助与反馈')"></span></h3>
+            <div class="about-links">
+              <button class="about-link" type="button" @click="openExternal(productSiteUrl)"><hk-icon name="book"></hk-icon><span x-text="t('使用帮助')"></span><hk-icon name="chevron-right" class="about-chevron"></hk-icon></button>
+              <button class="about-link" type="button" :title="t('复制反馈邮箱')" @click="copySupportEmail()"><hk-icon name="mail"></hk-icon><span x-text="t('问题反馈')"></span><span class="about-link-address">support@lumaforge.cn</span><hk-icon name="copy" class="about-chevron"></hk-icon></button>
+              <button class="about-link" type="button" @click="openExternal(githubIssuesUrl)"><hk-icon name="bug"></hk-icon><span x-text="t('提交 Issue')"></span><hk-icon name="chevron-right" class="about-chevron"></hk-icon></button>
+              <button class="about-link" type="button" @click="openExternal(githubReleasesUrl)"><hk-icon name="history"></hk-icon><span x-text="t('更新日志')"></span><hk-icon name="chevron-right" class="about-chevron"></hk-icon></button>
+              <button class="about-link" type="button" @click="openExternal(githubUrl)"><hk-icon name="github"></hk-icon><span x-text="t('开源仓库')"></span><hk-icon name="chevron-right" class="about-chevron"></hk-icon></button>
+              <button class="about-link" type="button" @click="openExternal(companySiteUrl)"><hk-icon name="globe"></hk-icon><span x-text="t('官方网站')"></span><hk-icon name="chevron-right" class="about-chevron"></hk-icon></button>
+            </div>
+          </div>
+          <div class="card about-card">
+            <h3><hk-icon name="chip"></hk-icon><span x-text="t('版本信息')"></span></h3>
+            <dl class="about-facts">
+              <div class="about-fact"><dt x-text="t('版本号')"></dt><dd x-text="appVersion"></dd></div>
+              <div class="about-fact"><dt x-text="t('发布通道')"></dt><dd x-text="t('免费版')"></dd></div>
+              <div class="about-fact"><dt x-text="t('运行环境')"></dt><dd x-text="appInfo.osLabel?(appInfo.osLabel+(appInfo.arch?' · '+appInfo.arch:'')):'Windows 10 / 11 x64'"></dd></div>
+              <div class="about-fact"><dt x-text="t('检测模式')"></dt><dd x-text="backendLabelText"></dd></div>
+            </dl>
+          </div>
+          <div class="card about-card about-qr">
+            <h3><hk-icon name="users"></hk-icon><span x-text="t('用户交流群')"></span></h3>
+            <div class="qr-frame">
+              <img src="./group-qr.png" :alt="t('用户交流群二维码')" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+              <div class="qr-empty" hidden><hk-icon name="qrcode"></hk-icon><span x-text="t('二维码待添加')"></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="card about-footer"><span x-text="t('© 2026 深圳市曜构智能科技有限公司')"></span></div>
       </section>
 
     </main>
   </div>
 
   <div class="modal-backdrop" x-show="modifyOpen" @click.self="modifyOpen=false">
-    <div class="modal" x-data="{newKey:'Ctrl + Alt + K',mode:'adapter'}"><div class="modal-head"><div><h2>修改热键</h2></div><button class="modal-close" @click="modifyOpen=false">×</button></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px"><div><div class="form-label">当前热键</div><div class="keys"><template x-for="(k,i) in selected?.keys"><span style="display:contents"><span class="keycap" x-text="k"></span><span class="plus" x-show="i<selected.keys.length-1">+</span></span></template></div></div><div><div class="form-label">所属应用</div><div class="app-cell"><div class="app-icon" :class="selected?.iconClass"><img class="app-icon-image" :src="selected?.iconSource" x-show="selected?.iconSource" alt=""><span x-show="!selected?.iconSource" x-text="selected?.icon"></span></div><div><div class="app-title" x-text="selected?.app"></div><div class="app-exe" x-text="selected?.exe"></div></div></div></div></div>
-      <div class="form-label">新的热键</div><div class="hotkey-input">⌨ <input style="border:0;outline:0;flex:1;font-weight:700;color:#294653" x-model="newKey"><button class="btn btn-ghost btn-sm" @click="newKey=''">× 清空</button></div><div class="checkline">✓ 该快捷键组合可用</div>
-      <div class="form-label">修改方式</div><div class="mode-grid"><div class="mode" :class="{active:mode==='adapter'}" @click="mode='adapter'"><div>↗</div><h4>应用适配修改（推荐）</h4></div><div class="mode" :class="{active:mode==='release'}" @click="mode='release'"><div>⛓</div><h4>仅释放当前热键</h4></div><div class="mode disabled"><div>⚗</div><h4>实验重映射（测试中）</h4></div></div>
-      <div class="modal-actions"><button class="btn" @click="modifyOpen=false">取消</button><button class="btn btn-primary" @click="saveModify(newKey,mode)">保存修改</button></div>
+    <div class="modal modify-modal" x-data="{newKey:'Ctrl + Alt + K',mode:'adapter'}">
+      <div class="modal-head"><div><h2 x-text="t('修改热键')"></h2></div><button class="modal-close" :aria-label="t('关闭')" @click="modifyOpen=false"><hk-icon name="close"></hk-icon></button></div>
+      <div class="modal-body">
+      <div class="modify-overview">
+        <div><div class="form-label" x-text="t('当前热键')"></div><div class="keys"><template x-for="(k,i) in selected?.keys"><span style="display:contents"><span class="keycap" x-text="k"></span><span class="plus" x-show="i<selected.keys.length-1">+</span></span></template></div></div>
+        <div><div class="form-label" x-text="t('所属应用')"></div><div class="app-cell"><div class="app-icon" x-app-icon="selected"></div><div class="app-copy"><div class="app-title" x-text="appName(selected)"></div></div></div><div class="modify-app-path" x-text="displayPath(selected?.path)"></div></div>
+      </div>
+      <div class="form-label" x-text="t('新的热键')"></div>
+      <div class="hotkey-input modify-hotkey"><hk-icon name="keyboard"></hk-icon><input :aria-label="t('新的热键')" x-model="newKey"><button type="button" class="modify-clear" @click="newKey=''"><hk-icon name="close"></hk-icon><span x-text="t('清空')"></span></button></div>
+      <div class="checkline"><hk-icon name="success"></hk-icon><div><b x-text="t('该快捷键组合可用')"></b></div></div>
+      <div class="form-label" x-text="t('冲突检测')"></div>
+      <div class="modify-conflict"><span class="modify-conflict-icon"><hk-icon name="check"></hk-icon></span><div><b x-text="t('未检测到冲突')"></b></div></div>
+      <div class="form-label" x-text="t('修改方式')"></div>
+      <div class="mode-grid"><div class="mode" :class="{active:mode==='adapter'}" @click="mode='adapter'"><span class="mode-radio" aria-hidden="true"></span><hk-icon name="external"></hk-icon><h4 x-text="t('应用适配修改（推荐）')"></h4></div><div class="mode" :class="{active:mode==='release'}" @click="mode='release'"><span class="mode-radio" aria-hidden="true"></span><hk-icon name="unlink"></hk-icon><h4 x-text="t('仅释放热键（可能失效）')"></h4></div><div class="mode" :class="{active:mode==='remap'}" @click="mode='remap'"><span class="mode-radio" aria-hidden="true"></span><hk-icon name="flask"></hk-icon><h4 x-text="t('实验重映射（测试中）')"></h4></div></div>
+      </div>
+      <div class="modal-actions"><button class="btn" @click="modifyOpen=false" x-text="t('取消')"></button><button class="btn btn-primary" @click="saveModify(newKey,mode)" x-text="t('保存修改')"></button></div>
     </div>
   </div>
 
   <div class="modal-backdrop" x-show="releaseOpen" @click.self="releaseOpen=false">
-    <div class="modal confirm-modal"><div class="confirm-icon">!</div><h3>确认释放热键？</h3><p>将释放 <b x-text="selected?.keys.join(' + ')"></b>，当前应用 <b x-text="selected?.app"></b> 可能在重启后重新注册该热键。</p><div class="modal-actions"><button class="btn" @click="releaseOpen=false">取消</button><button class="btn btn-danger" @click="releaseSelected()">确认释放</button></div></div>
+    <div class="modal confirm-modal"><div class="confirm-icon"><hk-icon name="warning"></hk-icon></div><h3 x-text="t('确认释放热键？')"></h3><p><span x-text="t('将释放')"></span> <b x-text="selected?.keys.join(' + ')"></b><span x-text="t('，当前应用')"></span> <b x-text="appName(selected)"></b> <span x-text="t('可能在重启后重新注册该热键。')"></span></p><div class="modal-actions"><button class="btn" @click="releaseOpen=false" x-text="t('取消')"></button><button class="btn btn-danger" @click="releaseSelected()" x-text="t('确认释放')"></button></div></div>
+  </div>
+
+  <div class="modal-backdrop" x-show="historyDetailOpen" @click.self="historyDetailOpen=false" x-cloak>
+    <div class="modal history-detail-modal">
+      <div class="modal-head"><div><h2 x-text="t('操作详情')"></h2><p x-text="historyDetail?.time"></p></div><button class="modal-close" :aria-label="t('关闭')" @click="historyDetailOpen=false"><hk-icon name="close"></hk-icon></button></div>
+      <template x-if="historyDetail">
+        <div>
+          <div class="history-detail-hero">
+            <span class="history-type" :class="'type-'+historyDetail.type"><hk-icon :name="historyTypeIcon(historyDetail.type)"></hk-icon><span x-text="historyTypeName(historyDetail)"></span></span>
+            <div class="keys"><template x-for="(k,i) in historyDetail.keys" :key="'detail-key-'+i"><span style="display:contents"><span class="keycap" x-text="k"></span><span class="plus" x-show="i<historyDetail.keys.length-1">+</span></span></template></div>
+            <span class="history-result" :class="historyResultClass(historyDetail)"><span class="result-dot"></span><span x-text="historyResultText(historyDetail)"></span></span>
+          </div>
+          <div class="history-detail-app"><div class="app-icon" x-app-icon="historyDetail"></div><div><div class="app-title" x-text="historyAppName(historyDetail)"></div></div></div>
+          <dl class="history-detail-list">
+            <dt x-text="t('操作时间')"></dt><dd x-text="historyDetail.time"></dd>
+            <dt x-text="t('应用')"></dt><dd x-text="historyAppName(historyDetail)"></dd>
+            <dt x-text="t('进程')"></dt><dd x-text="historyDetail.exe || '—'"></dd>
+            <dt x-text="t('结果')"></dt><dd><span class="history-result" :class="historyResultClass(historyDetail)"><span class="result-dot"></span><span x-text="historyResultText(historyDetail)"></span></span></dd>
+            <dt x-text="t('说明')"></dt><dd x-text="historyDetailText(historyDetail)"></dd>
+          </dl>
+          <div class="modal-actions">
+            <button class="btn" type="button" @click="copyHistoryDetailKeys()"><hk-icon name="copy"></hk-icon><span x-text="t('复制快捷键')"></span></button>
+            <button class="btn" type="button" x-show="historyDetailCanLocate" @click="locateHistoryDetail()"><hk-icon name="locate"></hk-icon><span x-text="t('在列表中定位')"></span></button>
+            <button class="btn btn-primary" type="button" @click="historyDetailOpen=false" x-text="t('关闭')"></button>
+          </div>
+        </div>
+      </template>
+    </div>
   </div>
 
   <div class="modal-backdrop" x-show="updateOpen" @click.self="updateOpen=false">
     <div class="modal update-modal">
-      <div class="modal-head"><div><h2>发现新版本 <span x-text="update.latest"></span></h2></div><button class="modal-close" @click="updateOpen=false">×</button></div>
-      <div class="form-label">更新内容</div>
+      <div class="modal-head"><div><h2><span x-text="t('发现新版本')"></span> <span x-text="update.latest"></span></h2></div><button class="modal-close" :aria-label="t('关闭')" @click="updateOpen=false"><hk-icon name="close"></hk-icon></button></div>
+      <div class="form-label" x-text="t('更新内容')"></div>
       <ul class="update-notes"><template x-for="note in update.notes" :key="note"><li x-text="note"></li></template></ul>
-      <div class="modal-actions"><button class="btn" @click="dismissUpdate()">不再提醒</button><button class="btn btn-primary" @click="downloadUpdate()">下载安装包</button></div>
+      <div class="modal-actions"><button class="btn" @click="dismissUpdate()" x-text="t('不再提醒')"></button><button class="btn btn-primary" @click="downloadUpdate()"><hk-icon name="download"></hk-icon><span x-text="t('下载安装包')"></span></button></div>
     </div>
   </div>
 
-  <div class="toast" x-show="toast" x-transition><span>✓</span><span x-text="toast"></span></div>
+  <div class="toast" role="status" x-show="toast" x-transition><hk-icon :name="toastIcon"></hk-icon><span x-text="toast"></span></div>
 </div>
 </body></html>
