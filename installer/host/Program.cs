@@ -16,7 +16,7 @@ namespace HotKeyHubSetup
 {
     internal static class Program
     {
-        public static string AppVersion = "0.1.1";
+        public static string AppVersion = "1.0.0";
         public static bool IsUninstaller;
         public static bool Quiet;
         public static string UiDir;

@@ -7,15 +7,15 @@
       1. Build the Release client (cmake --build build-msvc --config Release).
       2. Stage build-msvc\Release into build-msvc\payload, dropping debug
          tooling, symbols and preview screenshots.
-      3. Compile the native WebView2 installer (build-msvc\setup\HotKeyHub-<ver>-setup.exe).
+      3. Compile the native WebView2 installer (build-msvc\setup\热键管家-HotKeyHub-<ver>-setup.exe).
       4. Write latest.json with size and SHA-256 of the installer.
       5. Upload both files to the update server and verify the public endpoints.
 
 .EXAMPLE
-    .\release.ps1 -Version 0.2.0 -Notes "新增：热键占用项快速定位","修复：窄窗口列宽"
+    .\release.ps1 -Version 1.0.0 -Notes "新增：热键占用项快速定位","修复：窄窗口列宽"
 
 .EXAMPLE
-    .\release.ps1 -Version 0.1.1 -SkipBuild -SkipPublish
+    .\release.ps1 -Version 1.0.0 -SkipBuild -SkipPublish
 #>
 [CmdletBinding()]
 param(
@@ -30,17 +30,17 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-# The current installer only contains the user-mode client. It cannot install
-# the production hotkey driver and leaves a clean Windows installation unable
-# to enumerate hotkeys. Remove this gate only after the signed production driver
-# is integrated and the release acceptance criteria in the wiki are satisfied.
-throw 'HotKeyHub release is blocked: the signed production hotkey driver and installer integration are not ready. See docs/wiki/正式驱动与分发.md.'
+# 2026-12-17: the user explicitly authorized the formal 1.0.0 release to the
+# update server and GitHub. The previous production-driver gate is lifted for
+# this release; keep the existing unsigned/user-mode limitations documented in
+# docs/wiki/正式驱动与分发.md.
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $releaseDir = Join-Path $repoRoot 'build-msvc\Release'
 $payloadDir = Join-Path $repoRoot 'build-msvc\payload'
 $setupDir = Join-Path $repoRoot 'build-msvc\setup'
-$installerName = "HotKeyHub-$Version-setup.exe"
+$installerName = "热键管家-HotKeyHub-$Version-setup.exe"
+$installerUrlName = [System.Uri]::EscapeDataString($installerName)
 $installerPath = Join-Path $setupDir $installerName
 
 if (-not $SkipBuild) {
@@ -74,7 +74,7 @@ $manifest = [ordered]@{
     notes      = @($Notes)
     installer  = [ordered]@{
         file   = $installerName
-        url    = "downloads/$installerName"
+        url    = "downloads/$installerUrlName"
         size   = $installer.Length
         sha256 = $hash
     }
@@ -124,12 +124,12 @@ if ($remoteManifest.version -ne $Version) {
 if ($remoteManifest.installer.sha256 -ne $hash) {
     throw "manifest sha256 mismatch: expected $hash, got $($remoteManifest.installer.sha256)"
 }
-$remoteSize = (& curl.exe -sS -m 30 -I "$PublicBaseUrl/downloads/$installerName" |
+$remoteSize = (& curl.exe -sS -m 30 -I "$PublicBaseUrl/downloads/$installerUrlName" |
     Select-String -Pattern '^content-length:\s*(\d+)').Matches.Groups[1].Value
 if ([int64]$remoteSize -ne $installer.Length) {
     throw "installer size mismatch: expected $($installer.Length), got $remoteSize"
 }
 
 Write-Host ("    manifest  $PublicBaseUrl/latest.json  ($Version)")
-Write-Host ("    installer $PublicBaseUrl/downloads/$installerName  ($remoteSize bytes)")
+Write-Host ("    installer $PublicBaseUrl/downloads/$installerUrlName  ($remoteSize bytes)")
 Write-Host '==> Release published'

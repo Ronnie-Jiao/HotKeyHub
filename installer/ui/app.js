@@ -112,7 +112,7 @@
 
   const state = {
     lang: initialLang,
-    version: '0.1.1',
+    version: '1.0.0',
     page: isUninstaller ? 'confirm' : 'welcome',
     path: defpath,
     defaultPath: defpath,

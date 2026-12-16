@@ -6,7 +6,7 @@ function isNativeHotkeyClient(){
 // it through the update checker; the browser prototype reads it directly.
 // Sources are tried in order: the public domain first, then the server IP.
 const UPDATE_MANIFEST_URLS=['https://hotkeyhub.lumaforge.cn/hotkeyhub/latest.json','http://106.55.34.191/hotkeyhub/latest.json'];
-const PROTOTYPE_VERSION='0.1.1';
+const PROTOTYPE_VERSION='1.0.0';
 const GITHUB_REPO_URL='https://github.com/Ronnie-Jiao/HotKeyHub';
 const GITHUB_ISSUES_URL=GITHUB_REPO_URL+'/issues/new';
 const GITHUB_RELEASES_URL=GITHUB_REPO_URL+'/releases';

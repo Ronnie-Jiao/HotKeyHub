@@ -4,7 +4,7 @@
 
 ## 运行方式
 
-- **正式安装包**：运行 `build-msvc/setup/HotKeyHub-<版本>-setup.exe`。
+- **正式安装包**：运行 `build-msvc/setup/热键管家-HotKeyHub-<版本>-setup.exe`。
 - **开发调试**：编译 `installer/host` 后运行
   ```
   HotKeyHub-setup-dev.exe --ui installer\ui --payload build-msvc\payload --devtools
@@ -32,12 +32,12 @@
 ## 打包
 
 ```
-installer\build-native-setup.ps1 -Version 0.1.1
+installer\build-native-setup.ps1 -Version 1.0.0
 ```
 
 脚本会先编译独立卸载器 `uninstall.exe`（内嵌 UI 与 WebView2 运行库），再把 payload 压成 `payload.zip`，最后生成单文件安装包：
 
-- `build-msvc/setup/HotKeyHub-<版本>-setup.exe`
-- `build-msvc/setup/HotKeyHub-<版本>-uninstall.exe`
+- `build-msvc/setup/热键管家-HotKeyHub-<版本>-setup.exe`
+- `build-msvc/setup/热键管家-HotKeyHub-<版本>-uninstall.exe`
 
 安装包和卸载器都依赖系统里的 Microsoft Edge WebView2 运行时（Win10 1803 以后通常已内置，Win11 自带）。缺失时宿主会弹窗给出下载地址。

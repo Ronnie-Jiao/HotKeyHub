@@ -7,5 +7,5 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyProduct("热键管家")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 深圳市曜构智能科技有限公司")]
 [assembly: ComVisible(false)]
-[assembly: AssemblyVersion("0.1.1.0")]
-[assembly: AssemblyFileVersion("0.1.1.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]

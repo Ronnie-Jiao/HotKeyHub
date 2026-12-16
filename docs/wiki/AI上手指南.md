@@ -43,7 +43,7 @@ HotKeyHub 是一个 Windows 桌面全局热键查看与管理工具。它不是 
 | `src/platform/windows/WindowsHotkeyService.*` | Windows 扫描、冲突检测、驱动选择、用户态回退和受限释放逻辑。 |
 | `src/platform/windows/DriverProtocol.h` | HotKeyHub 正式驱动的协议约定，不代表驱动实现已经存在。 |
 | `src/platform/windows/OpenArkProtocol.h`、`driver/test/` | 临时兼容测试驱动协议及其本地验证资料；不可与正式分发混为一谈。 |
-| `src/ui/UpdateChecker.*`、`installer/` | 更新清单检查、安装器和发布脚本；新的脚本化正式发布仍受阻止逻辑保护；官网手动分发的 0.1.1 未签名免费版不经过该门禁。 |
+| `src/ui/UpdateChecker.*`、`installer/` | 更新清单检查、安装器和发布脚本；2026-12-17 已按用户授权移除 `release.ps1` 的默认发布阻断并完成 1.0.0 未签名免费版（更新通道、官网与 GitHub Release），无正式驱动与未签名的能力边界仍适用。 |
 
 ## 开始和完成一项改动
 
