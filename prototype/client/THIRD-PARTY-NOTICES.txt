@@ -1,5 +1,5 @@
 HotKeyHub 第三方组件与许可说明
-更新日期：2026-12-12
+更新日期：2026-12-26
 
 一、Qt
 本产品使用 Qt 6.8.3（Qt Core、Gui、Widgets、Quick、Qml、Network、WebChannel、WebEngine、WebView、Svg、Positioning 等模块）。
@@ -12,7 +12,7 @@ Qt 源代码获取：https://code.qt.io/cgit/qt/
 Qt WebEngine 内含 Chromium 及其他第三方组件。其完整许可文本和第三方清单需在正式发行前随安装包一并提供，可参考 Qt WebEngine 发布资料中的 LICENSES 目录。
 
 三、本产品
-HotKeyHub 客户端、界面与相关源代码版权归深圳市曜构智能科技有限公司所有，未经书面许可不得复制、分发或修改。
+HotKeyHub 原创代码、界面与相关文档版权归深圳市曜构智能科技有限公司所有，按 MIT + No Capture License (MITNC-1.1)（SPDX：LicenseRef-MITNC-1.1）授权，完整条款见随附的 LICENSE.txt 或项目仓库根目录 LICENSE（https://github.com/Ronnie-Jiao/HotKeyHub/blob/main/LICENSE）。第三方组件仍遵循其各自许可证，上述许可不改变第三方组件的授权条款。
 
 四、联系方式
 如对许可说明有疑问，请联系深圳市曜构智能科技有限公司。

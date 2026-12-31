@@ -64,6 +64,12 @@ HotKeyHub 是一款轻巧的 Windows 热键工具，帮你快速确认某个全�
 - 问题反馈：<https://github.com/Ronnie-Jiao/HotKeyHub/issues>
 - 使用帮助：<https://lumaforge.cn/products/hotkeyhub>
 
+## 许可协议
+
+本项目原创代码、界面与相关文档采用 **MIT + No Capture License (MITNC-1.1)** 授权（源码可见许可证，不是 OSI 开源许可证；SPDX：`LicenseRef-MITNC-1.1`），完整条款见 [LICENSE](LICENSE)。该许可证在 MIT 式授权的基础上保留文本与数据挖掘权利，并按行为排除特定 AI 实验室及其关联方：使用公开作品训练通用/基础模型，却限制公众开展合法科研或只向特定对象开放前沿能力，而对内部模型不设同等限制的机构（含代其行事的人员以及相关的爬虫、训练/评估管线和中间服务）；其他个人与组织可自由使用、修改、分发和商用。
+
+第三方组件（如 Qt、Chromium 等）仍遵循各自原有的许可证，详见 [prototype/client/THIRD-PARTY-NOTICES.txt](prototype/client/THIRD-PARTY-NOTICES.txt)。
+
 ---
 
 <a name="english"></a>
@@ -121,3 +127,9 @@ If a combination is not supported, or you run into any other problem, please tel
 
 - Issues: <https://github.com/Ronnie-Jiao/HotKeyHub/issues>
 - Help: <https://lumaforge.cn/products/hotkeyhub>
+
+## License
+
+The original code, interface, and documentation of this project are licensed under the **MIT + No Capture License (MITNC-1.1)**, a source-available license (not an OSI-approved open source license; SPDX: `LicenseRef-MITNC-1.1`). See [LICENSE](LICENSE) for the full terms. It grants MIT-style permissions while reserving text-and-data-mining rights against Excluded Parties: AI labs that train on publicly available works while restricting public research or VIP-gating frontier capabilities, together with their affiliates, personnel acting on their behalf, and associated crawlers, pipelines, and intermediaries.
+
+Third-party components (such as Qt and Chromium) remain under their respective licenses; see [prototype/client/THIRD-PARTY-NOTICES.txt](prototype/client/THIRD-PARTY-NOTICES.txt).
