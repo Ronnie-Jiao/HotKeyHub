@@ -49,6 +49,22 @@ if (-not $SkipBuild) {
     if ($LASTEXITCODE -ne 0) { throw "cmake build failed with exit code $LASTEXITCODE" }
 }
 
+Write-Host "==> Deploying Qt runtime"
+$qtRoot = $null
+$cmakeCache = Join-Path $repoRoot 'build-msvc\CMakeCache.txt'
+if (Test-Path $cmakeCache) {
+    $qtDirLine = Select-String -Path $cmakeCache -Pattern '^Qt6_DIR:PATH=(.+)$' | Select-Object -First 1
+    if ($qtDirLine) {
+        $qtDir = $qtDirLine.Matches[0].Groups[1].Value.Trim()
+        $qtRoot = Split-Path (Split-Path (Split-Path $qtDir -Parent) -Parent) -Parent
+    }
+}
+if (-not $qtRoot -or -not (Test-Path (Join-Path $qtRoot 'bin\windeployqt.exe'))) {
+    throw "windeployqt not found; check Qt6_DIR in build-msvc\CMakeCache.txt"
+}
+& (Join-Path $qtRoot 'bin\windeployqt.exe') --release --compiler-runtime --qmldir (Join-Path $repoRoot 'src\ui') (Join-Path $releaseDir 'HotKeyHub.exe') | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "windeployqt failed with exit code $LASTEXITCODE" }
+
 if (-not (Test-Path (Join-Path $releaseDir 'HotKeyHub.exe'))) {
     throw "Release output not found: $releaseDir"
 }
